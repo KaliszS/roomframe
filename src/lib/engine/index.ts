@@ -12,7 +12,7 @@ import { tr } from '../schema/validate';
 import { CATALOG, type CatalogContext } from './catalog';
 import { buildKitchen } from './kitchen';
 import { MaterialLibrary } from './materials';
-import { box, disposeTree, pbox, rng, scaleUV, V, w3 } from './util';
+import { box, disposeTree, offsetUV, pbox, rng, scaleUV, V, w3 } from './util';
 
 export interface ViewInfo {
 	id: string;
@@ -571,7 +571,8 @@ export class Engine {
 				const fm = lib.fading(f.material, 'white');
 				finishMats.push(fm);
 				// Metre UVs so tile and stone textures keep their real size.
-				const geo = scaleUV(new THREE.BoxGeometry(b - a, hh, 0.008), b - a, hh);
+				// Rows start at the top edge, so tiles line up across walls that share the same top.
+				const geo = offsetUV(scaleUV(new THREE.BoxGeometry(b - a, hh, 0.008), b - a, hh), a, -hh);
 				const m = new THREE.Mesh(geo, fm);
 				m.position.set((a + b) / 2, f.bottom + hh / 2, -0.004);
 				m.receiveShadow = true;

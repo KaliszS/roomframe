@@ -99,11 +99,18 @@ function woodCanvas(
 			const k = 0.97 + r() * 0.06,
 				ox = r() * 900,
 				oy = r() * 900,
-				cath = r() < 0.6;
-			const cx = pw * (0.3 + r() * 0.4),
-				cy = pl * (0.2 + r() * 0.6),
-				cs = 0.7 + r() * 0.5,
 				y0 = off + j * pl;
+			// Cathedral figures (arched growth rings) and a few small knots per plank.
+			const caths = Array.from({ length: 1 + Math.floor(r() * 2) }, () => ({
+				cx: pw * (0.25 + r() * 0.5),
+				cy: pl * r(),
+				cs: 0.05 + r() * 0.04
+			}));
+			const knots = Array.from({ length: joints ? Math.floor(r() * 3) : 0 }, () => ({
+				kx: 6 + r() * (pw - 12),
+				ky: r() * pl,
+				kr: 1.5 + r() * 3
+			}));
 			for (let v = 0; v < pl; v++) {
 				const py = (y0 + v) % HH;
 				for (let u = 0; u < pw; u++) {
@@ -112,19 +119,28 @@ function woodCanvas(
 						vn(ox + u * 0.25, oy + v * 0.015) * 0.3 +
 						vn(ox + u * 0.7, oy + v * 0.04) * 0.1;
 					const n2 = vn(ox + u * 1.3 + 50, oy + v * 0.08);
-					let t = 0.5 + (n1 - 0.5) * 1.1 + (n2 - 0.5) * 0.18;
-					if (cath) {
-						const dd = Math.hypot(u - cx, (v - cy) * 0.07 * cs);
-						if (dd < 34) t += 0.13 * Math.sin(dd * 0.85 + n1 * 7) * (1 - dd / 34);
+					// Fine straight grain lines along the plank.
+					const lines = Math.pow(Math.abs(Math.sin((u + n1 * 14) * 0.9)), 18);
+					let t = 0.55 + (n1 - 0.5) * 0.9 + (n2 - 0.5) * 0.14 - lines * 0.12;
+					for (const q of caths) {
+						const dd = Math.hypot((u - q.cx) * 1.0, (v - q.cy) * q.cs);
+						if (dd < 30)
+							t -= Math.pow(Math.abs(Math.sin(dd * 0.75 + n1 * 5)), 10) * 0.22 * (1 - dd / 30);
 					}
-					if (n2 > 0.72) t -= (0.12 * (n2 - 0.72)) / 0.28;
+					for (const q of knots) {
+						const dd = Math.hypot(u - q.kx, (v - q.ky) * 0.45);
+						if (dd < q.kr) t -= 0.45 * (1 - dd / q.kr);
+						else if (dd < q.kr * 3)
+							t -= Math.pow(Math.abs(Math.sin(dd * 1.6)), 6) * 0.15 * (1 - dd / (q.kr * 3));
+					}
+					if (n2 > 0.78) t -= (0.1 * (n2 - 0.78)) / 0.22;
 					t = Math.min(1, Math.max(0, t));
 					let sh = k,
-						hh = 1 - (1 - t) * 0.08;
+						hh = 1 - (1 - t) * 0.05;
 					if (joints) {
 						const e = Math.min(u, pw - 1 - u, v, pl - 1 - v);
-						if (e < 1) ((sh *= 0.72), (hh = 0));
-						else if (e < 3) ((sh *= 0.94), (hh = 0.55 + e * 0.12));
+						if (e < 1) ((sh *= 0.9), (hh = 0.3));
+						else if (e < 2) ((sh *= 0.97), (hh = 0.75));
 					}
 					const idx = py * W + i * pw + u;
 					height[idx] = hh;
@@ -136,7 +152,7 @@ function woodCanvas(
 		}
 	}
 	x.putImageData(img, 0, 0);
-	return { color: c, normal: joints ? normalCanvas(height, W, HH, 2.5) : null };
+	return { color: c, normal: joints ? normalCanvas(height, W, HH, 1.2) : null };
 }
 
 /** One ceramic tile with grout on its edges; the texture repeats once per tile. */
@@ -395,7 +411,7 @@ export class MaterialLibrary {
 					);
 					m.map = t.map;
 					m.normalMap = t.normal;
-					m.normalScale.set(0.6, 0.6);
+					m.normalScale.set(0.35, 0.35);
 					// Floors use metre UVs: one texture covers 10 planks across and 2 lengths.
 					for (const x of [t.map, t.normal]) x?.repeat.set(1 / (pw * 10), 1 / (pl * 2));
 					m.roughness = 0.42;

@@ -135,7 +135,8 @@ export function buildKitchen(k: Kitchen, lib: MaterialLibrary, parent: THREE.Obj
 			let top = h1;
 			if (style === 'gola' && opts.base) {
 				top = h1 - GOLA;
-				rb(s0, s1, t - 0.03, t - 0.002, top, h1, GM, false);
+				// Dark channel just in front of the carcass, visible in the gap above the front.
+				rb(s0, s1, t - 0.01, t + 0.003, top, h1 - 0.001, GM, false);
 			}
 			rr(s0 + G, s1 - G, t, t + 0.019, h0 + G, top - G, KF);
 			if (style !== 'bar' || !hp) return;
@@ -187,7 +188,7 @@ export function buildKitchen(k: Kitchen, lib: MaterialLibrary, parent: THREE.Obj
 				}
 			} else if (type === 'oven') {
 				const top = style === 'gola' ? CH - GOLA : CH;
-				if (style === 'gola') rb(s0, s1, KD - 0.03, KD - 0.002, top, CH, GM, false);
+				if (style === 'gola') rb(s0, s1, KD - 0.01, KD + 0.003, top, CH - 0.001, GM, false);
 				rr(s0 + 0.008, s1 - 0.008, KD, KD + 0.024, PL + 0.004, top - 0.004, glassB, 0.003);
 				rb(
 					s0 + 0.03,
@@ -262,10 +263,32 @@ export function buildKitchen(k: Kitchen, lib: MaterialLibrary, parent: THREE.Obj
 					s1 = s2 + mod.w;
 				s2 = s1;
 				if (mod.type === 'gap') continue;
-				const hood = mod.type === 'hood';
-				rb(s0, s1, 0, UD, UB, UT, KC);
-				front(s0, s1, hood ? UB + 0.08 : UB - drop, UT, 'b', { t: UD });
-				if (hood) rb(s0 + 0.01, s1 - 0.01, UD - 0.03, UD, UB, UB + 0.08, steel);
+				const hood = mod.type === 'hood',
+					HB = UB + 0.08;
+				// The unit above a hood is shorter; the slim hood sits in the space below it.
+				rb(s0, s1, 0, UD, hood ? HB : UB, UT, KC);
+				front(s0, s1, hood ? HB : UB - drop, UT, 'b', { t: UD });
+				if (hood) {
+					rb(
+						s0 + 0.004,
+						s1 - 0.004,
+						0.02,
+						UD - 0.004,
+						UB + 0.002,
+						HB - 0.002,
+						lib.get({ type: 'metal', color: '#b9bcbf', roughness: 0.4 })
+					);
+					rb(
+						s0 + 0.03,
+						s1 - 0.03,
+						UD - 0.004,
+						UD - 0.002,
+						UB + 0.015,
+						HB - 0.015,
+						lib.get({ type: 'solid', color: '#2a2b2d', roughness: 0.5 }),
+						false
+					);
+				}
 			}
 			if (k.led !== false && s2 > u0) {
 				rb(u0 + 0.04, s2 - 0.04, UD - 0.06, UD - 0.04, UB - 0.005, UB, led, false);

@@ -131,6 +131,14 @@ export function scaleUV(geo: THREE.BufferGeometry, su: number, sv: number) {
 	return geo;
 }
 
+/** Shifts the UVs of a geometry. */
+export function offsetUV(geo: THREE.BufferGeometry, du: number, dv: number) {
+	const uv = geo.getAttribute('uv') as THREE.BufferAttribute;
+	for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) + du, uv.getY(i) + dv);
+	uv.needsUpdate = true;
+	return geo;
+}
+
 export function disposeTree(o: THREE.Object3D, keep: Set<THREE.Material | THREE.Texture>) {
 	o.traverse((c) => {
 		const mesh = c as THREE.Mesh;
