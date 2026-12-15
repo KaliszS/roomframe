@@ -28,6 +28,8 @@ export interface MaterialDef {
 	metalness?: number;
 	opacity?: number;
 	/** Wood only: plank width and length in metres. Use it for floors. */
+	/** Borrow another material's look by id, e.g. a sticker in the worktop's pattern. Empty string: none. */
+	copy?: string;
 	plank?: Vec2;
 	/** Plank floors only: four-sided V-groove (bevelled) edges. */
 	bevel?: boolean;
@@ -177,6 +179,8 @@ export interface Kitchen {
 		gola?: MaterialRef;
 		tap?: MaterialRef;
 		sink?: MaterialRef;
+		/** Panel in front of a slim hood (usually like the fronts); hide it to show the hood. */
+		hoodCover?: MaterialRef;
 	};
 	runs: KitchenRun[];
 }

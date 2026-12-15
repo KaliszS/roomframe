@@ -170,13 +170,22 @@ export class Engine {
 		this.composer.addPass(new RenderPass(this.scene, this.camera));
 		this.ao = new GTAOPass(this.scene, this.camera, 1, 1);
 		this.ao.updateGtaoMaterial({
-			radius: 0.6,
-			distanceExponent: 1.3,
-			thickness: 1.6,
-			scale: 1.5,
+			radius: 0.3,
+			distanceExponent: 1.5,
+			thickness: 1.2,
+			scale: 1.1,
 			samples: 16
 		});
-		this.ao.blendIntensity = 1;
+		this.ao.blendIntensity = 0.75;
+		// Stronger edge-aware smoothing, so the shading reads as soft shadow rather than grain.
+		this.ao.updatePdMaterial({
+			radius: 10,
+			rings: 3,
+			samples: 24,
+			lumaPhi: 8,
+			depthPhi: 2,
+			normalPhi: 3
+		});
 		this.composer.addPass(this.ao);
 		this.composer.addPass(new OutputPass());
 		// Affordable everywhere: the full-quality frame is drawn only once the camera stops.

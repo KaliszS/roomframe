@@ -385,6 +385,19 @@ export class MaterialLibrary {
 		if (m) this.apply(m, next);
 		for (const d of this.derived)
 			if (d.from === id) d.mat.color.set(shade(next.color ?? '#cccccc', d.k));
+		this.refresh(id);
+		// Materials that copy this one follow it.
+		for (const [k, d] of Object.entries(this.defs))
+			if (d.copy === id && k !== id) this.refresh(k, true);
+	}
+
+	private refresh(id: string, self = false) {
+		const next = this.def(id);
+		if (!next) return;
+		if (self) {
+			const m = this.mats.get(id);
+			if (m) this.apply(m, next);
+		}
 		for (const c of this.clones.get(id) ?? []) {
 			this.apply(c, next);
 			c.transparent = true;
@@ -419,7 +432,12 @@ export class MaterialLibrary {
 		return { map: this.tex.get(key + ':c')!, normal: this.tex.get(key + ':n') ?? null };
 	}
 
-	apply(m: Mat, d: MaterialDef) {
+	apply(m: Mat, d0: MaterialDef) {
+		// `copy` borrows another material's look (e.g. a sticker in the worktop's pattern);
+		// the surface keeps its own visibility and, for tiles, the grout relief underneath.
+		const src = d0.copy ? this.def(d0.copy) : undefined;
+		const d: MaterialDef =
+			src && !src.copy ? { ...src, hidden: d0.hidden, opacity: d0.opacity ?? src.opacity } : d0;
 		const type = d.type ?? 'solid';
 		const color = d.color ?? '#cccccc';
 		m.map = null;
@@ -548,6 +566,15 @@ export class MaterialLibrary {
 			m.transparent = d.opacity < 1;
 		}
 		m.visible = !d.hidden;
+		if (src && d0.tile) {
+			const [tw, th] = d0.tile;
+			const g = this.pair(`tile:#808080:#808080:${(tw / th).toFixed(3)}`, () =>
+				tileCanvas('#808080', '#808080', tw / th)
+			);
+			m.normalMap = g.normal;
+			m.normalScale.set(0.6, 0.6);
+			g.normal?.repeat.set(1 / (tw * TILE_GRID), 1 / (th * TILE_GRID));
+		}
 		m.needsUpdate = true;
 	}
 

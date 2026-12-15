@@ -170,6 +170,10 @@
         "bevel": {
           "type": "boolean",
           "description": "Plank floors only: four-sided V-groove edges."
+        },
+        "copy": {
+          "type": "string",
+          "description": "Borrow another material's look by id (e.g. a sticker in the worktop's pattern). Empty string: none."
         }
       }
     },
@@ -444,6 +448,10 @@
             },
             "sink": {
               "$ref": "#/$defs/materialRef"
+            },
+            "hoodCover": {
+              "$ref": "#/$defs/materialRef",
+              "description": "Panel in front of the hood; hide it to show the hood."
             }
           }
         },

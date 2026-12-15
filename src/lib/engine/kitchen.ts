@@ -283,6 +283,10 @@ export function buildKitchen(k: Kitchen, lib: MaterialLibrary, parent: THREE.Obj
 				// The unit above a hood is shorter; the slim hood sits in the space below it.
 				rb(s0, s1, 0, UD, hood ? HB : UB, UT, KC);
 				front(s0, s1, hood ? HB : UB - drop, UT, 'b', { t: UD });
+				if (hood && m.hoodCover) {
+					// Panel in the front colour hiding the hood; a material with `hidden` reveals it.
+					rr(s0 + G, s1 - G, UD, UD + 0.019, UB - drop + G, HB - G, lib.get(m.hoodCover));
+				}
 				if (hood) {
 					rb(
 						s0 + 0.004,

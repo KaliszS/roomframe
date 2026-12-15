@@ -238,7 +238,11 @@
 	const choiceSub = (c: OptionChoice) => [c.brand, tr(c.note, lang)].filter(Boolean).join(' · ');
 	const hasCodes = $derived(!!design?.options?.some((o) => o.choices.some((c) => c.code)));
 
-	function swatch(c: OptionChoice) {
+	function swatch(choice: OptionChoice) {
+		void matTick;
+		// A choice that copies another material (e.g. a sticker like the worktop) shows that look.
+		const src = choice.set.copy ? engine?.material(choice.set.copy) : undefined;
+		const c = src ? { ...choice, swatch: undefined, set: { ...src, hidden: false } } : choice;
 		const col = c.swatch ?? c.set.color ?? '#cccccc';
 		if (c.set.hidden)
 			return 'background: repeating-linear-gradient(45deg, transparent 0 5px, var(--line) 5px 7px)';
