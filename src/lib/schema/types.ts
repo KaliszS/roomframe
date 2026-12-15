@@ -29,6 +29,8 @@ export interface MaterialDef {
 	opacity?: number;
 	/** Wood only: plank width and length in metres. Use it for floors. */
 	plank?: Vec2;
+	/** Plank floors only: four-sided V-groove (bevelled) edges. */
+	bevel?: boolean;
 	/** Tiles only: tile width and height in metres. */
 	tile?: Vec2;
 	/** Clear lacquer layer, 0–1 (stone worktops, glossy fronts). */

@@ -86,7 +86,8 @@ function woodCanvas(
 	lt: number[],
 	dk: number[],
 	joints: boolean,
-	seed: number
+	seed: number,
+	bevel = false
 ) {
 	const [c, x] = canvas(W, HH);
 	const img = x.createImageData(W, HH);
@@ -139,7 +140,15 @@ function woodCanvas(
 						hh = 1 - (1 - t) * 0.05;
 					if (joints) {
 						const e = Math.min(u, pw - 1 - u, v, pl - 1 - v);
-						if (e < 1) ((sh *= 0.9), (hh = 0.3));
+						if (bevel) {
+							// Four-sided V-groove: a dark seam with sloped, slightly shaded edges.
+							if (e < 1) ((sh *= 0.62), (hh = 0.05));
+							else if (e < 3.5) {
+								const q = (e - 1) / 2.5;
+								sh *= 0.8 + 0.2 * q;
+								hh = 0.15 + 0.85 * q;
+							}
+						} else if (e < 1) ((sh *= 0.9), (hh = 0.3));
 						else if (e < 2) ((sh *= 0.97), (hh = 0.75));
 					}
 					const idx = py * W + i * pw + u;
@@ -152,7 +161,7 @@ function woodCanvas(
 		}
 	}
 	x.putImageData(img, 0, 0);
-	return { color: c, normal: joints ? normalCanvas(height, W, HH, 1.2) : null };
+	return { color: c, normal: joints ? normalCanvas(height, W, HH, bevel ? 1.6 : 1.2) : null };
 }
 
 /**
@@ -436,15 +445,20 @@ export class MaterialLibrary {
 				const c2 = d.color2 ?? shade(color, 0.8);
 				if (d.plank) {
 					const [pw, pl] = d.plank;
-					const t = this.pair(`plank:${color}:${c2}`, () =>
-						woodCanvas(800, 1120, 80, 560, rgb(color), rgb(c2), true, 11)
-					);
+					const t = d.bevel
+						? this.pair(`plankv:${color}:${c2}`, () =>
+								woodCanvas(1280, 1792, 128, 896, rgb(color), rgb(c2), true, 11, true)
+							)
+						: this.pair(`plank:${color}:${c2}`, () =>
+								woodCanvas(800, 1120, 80, 560, rgb(color), rgb(c2), true, 11)
+							);
 					m.map = t.map;
 					m.normalMap = t.normal;
-					m.normalScale.set(0.35, 0.35);
+					const ns = d.bevel ? 0.6 : 0.35;
+					m.normalScale.set(ns, ns);
 					// Floors use metre UVs: one texture covers 10 planks across and 2 lengths.
 					for (const x of [t.map, t.normal]) x?.repeat.set(1 / (pw * 10), 1 / (pl * 2));
-					m.roughness = 0.42;
+					m.roughness = d.roughness ?? 0.42;
 				} else {
 					const t = this.pair(`panel:${color}:${c2}`, () =>
 						woodCanvas(256, 512, 256, 512, rgb(color), rgb(c2), false, 5)

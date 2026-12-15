@@ -290,16 +290,21 @@
 	}
 
 	$effect(() => {
-		engine?.setLanguage(lang);
+		const v = lang;
+		engine?.setLanguage(v);
 	});
 	$effect(() => {
-		engine?.setDimensions(showDims);
+		// Read the value first so the effect tracks it even before the engine exists.
+		const v = showDims;
+		engine?.setDimensions(v);
 	});
 	$effect(() => {
-		engine?.setCutaway(cutaway);
+		const v = cutaway;
+		engine?.setCutaway(v);
 	});
 	$effect(() => {
-		engine?.setQuality(quality);
+		const v = quality;
+		engine?.setQuality(v);
 	});
 
 	onMount(() => {

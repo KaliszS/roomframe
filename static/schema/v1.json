@@ -166,6 +166,10 @@
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        },
+        "bevel": {
+          "type": "boolean",
+          "description": "Plank floors only: four-sided V-groove edges."
         }
       }
     },
