@@ -37,6 +37,7 @@
 	let showDims = $state(true);
 	let cutaway = $state(true);
 	let quality = $state(true);
+	let showCodes = $state(false);
 	let ready = $state(false);
 	let failed = $state(false);
 	let example = $state<string | null>('studio');
@@ -222,12 +223,19 @@
 		}
 		matTick++;
 	}
+	const choiceName = (c: OptionChoice, withCode = showCodes) =>
+		tr(c.label, lang) + (withCode && c.code ? ` · ${c.code}` : '');
+	const choiceSub = (c: OptionChoice) => [c.brand, tr(c.note, lang)].filter(Boolean).join(' · ');
+	const hasCodes = $derived(!!design?.options?.some((o) => o.choices.some((c) => c.code)));
+
 	function swatch(c: OptionChoice) {
 		const col = c.swatch ?? c.set.color ?? '#cccccc';
 		if (c.set.hidden)
 			return 'background: repeating-linear-gradient(45deg, transparent 0 5px, var(--line) 5px 7px)';
 		if (c.set.type === 'wood')
 			return `background: linear-gradient(135deg, ${col} 0 40%, ${c.set.color2 ?? col} 40% 60%, ${col} 60%)`;
+		if (c.set.type === 'stone')
+			return `background: linear-gradient(120deg, ${col} 0 38%, ${c.set.color2 ?? col} 42%, ${col} 46% 70%, ${c.set.color2 ?? col} 72%, ${col} 74%)`;
 		if (c.set.type === 'metal')
 			return `background: linear-gradient(135deg, ${col}, #ffffff 50%, ${col})`;
 		return `background: ${col}`;
@@ -395,20 +403,29 @@
 
 		{#if design?.options?.length}
 			<h2>{t('options')}</h2>
+			{#if hasCodes}
+				<label class="check">
+					<input type="checkbox" bind:checked={showCodes} />
+					{t('showCodes')}
+				</label>
+			{/if}
 			{#each design.options as o (o.id)}
 				{@const sel = selected(o)}
 				<div class="option">
 					<p class="olabel">
 						{tr(o.label, lang)}
-						<strong>{sel >= 0 ? tr(o.choices[sel].label, lang) : t('custom')}</strong>
+						<strong>{sel >= 0 ? choiceName(o.choices[sel]) : t('custom')}</strong>
 					</p>
+					{#if sel >= 0 && choiceSub(o.choices[sel])}
+						<p class="osub">{choiceSub(o.choices[sel])}</p>
+					{/if}
 					<div class="swatches">
 						{#each o.choices as c, ci (ci)}
 							<button
 								class="sw"
 								aria-pressed={sel === ci}
-								aria-label={tr(c.label, lang)}
-								title={tr(c.label, lang)}
+								aria-label={choiceName(c, true)}
+								title={choiceName(c, true)}
 								onclick={() => choose(o, c)}
 							>
 								<span style={swatch(c)}></span>
@@ -662,6 +679,11 @@
 	.olabel {
 		margin: 0 0 6px;
 		font-size: 15px;
+	}
+	.osub {
+		margin: -4px 0 8px;
+		font-size: 13px;
+		color: var(--mut);
 	}
 	.swatches {
 		display: flex;

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { Kitchen } from '../schema/types';
 import type { MaterialLibrary } from './materials';
-import { add, canvas, cyl, pbox, scaleUV, w3 } from './util';
+import { add, canvas, cyl, pbox, scaleUV, swapUV, w3 } from './util';
 
 function hobMaterial() {
 	const [c, x] = canvas(256, 230);
@@ -112,7 +112,11 @@ export function buildKitchen(k: Kitchen, lib: MaterialLibrary, parent: THREE.Obj
 				2,
 				Math.min(r, (h1 - h0) / 2.2)
 			);
-			if (metreUV) scaleUV(geo, x1 - x0, y1 - y0);
+			if (metreUV) {
+				scaleUV(geo, x1 - x0, y1 - y0);
+				// Keep wood grain running along the run.
+				if (alongX) swapUV(geo);
+			}
 			return add(kit, geo, mat, (x0 + x1) / 2, (h0 + h1) / 2, -(y0 + y1) / 2);
 		};
 		const pt = (s: number, t: number, h: number) =>

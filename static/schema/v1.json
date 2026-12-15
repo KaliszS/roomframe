@@ -754,6 +754,17 @@
               },
               "swatch": {
                 "$ref": "#/$defs/color"
+              },
+              "code": {
+                "type": "string",
+                "description": "Manufacturer's colour code, shown on demand."
+              },
+              "brand": {
+                "type": "string"
+              },
+              "note": {
+                "$ref": "#/$defs/text",
+                "description": "Short note, e.g. acrylic or laminate."
               }
             }
           }

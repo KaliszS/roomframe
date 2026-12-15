@@ -131,6 +131,14 @@ export function scaleUV(geo: THREE.BufferGeometry, su: number, sv: number) {
 	return geo;
 }
 
+/** Swaps U and V, turning a texture by 90°. */
+export function swapUV(geo: THREE.BufferGeometry) {
+	const uv = geo.getAttribute('uv') as THREE.BufferAttribute;
+	for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i), uv.getX(i));
+	uv.needsUpdate = true;
+	return geo;
+}
+
 /** Shifts the UVs of a geometry. */
 export function offsetUV(geo: THREE.BufferGeometry, du: number, dv: number) {
 	const uv = geo.getAttribute('uv') as THREE.BufferAttribute;
