@@ -6,19 +6,33 @@ export type Vec2 = [number, number];
 export type Point = [number, number] | [number, number, number];
 
 export type MaterialType =
-	'solid' | 'paint' | 'wood' | 'fabric' | 'metal' | 'glass' | 'emissive' | 'image' | 'art';
+	| 'solid'
+	| 'paint'
+	| 'wood'
+	| 'fabric'
+	| 'metal'
+	| 'glass'
+	| 'emissive'
+	| 'image'
+	| 'art'
+	| 'tile'
+	| 'stone';
 
 export interface MaterialDef {
 	type?: MaterialType;
 	/** Base colour as `#rrggbb`. For wood this is the light tone. */
 	color?: string;
-	/** Second colour: the dark tone of wood grain. */
+	/** Second colour: dark tone of wood grain, grout of tiles, veins of stone. */
 	color2?: string;
 	roughness?: number;
 	metalness?: number;
 	opacity?: number;
 	/** Wood only: plank width and length in metres. Use it for floors. */
 	plank?: Vec2;
+	/** Tiles only: tile width and height in metres. */
+	tile?: Vec2;
+	/** Clear lacquer layer, 0–1 (stone worktops, glossy fronts). */
+	clearcoat?: number;
 	/** Fabric only: `knit` draws a woven pattern (rugs). */
 	pattern?: 'plain' | 'knit' | 'squares';
 	/** Image texture URL (relative, absolute with CORS, or a data URI). */
@@ -60,6 +74,17 @@ export interface Partition {
 	height?: number;
 }
 
+/** A covered area on the inner face of a wall, e.g. tiles behind a kitchen. */
+export interface Finish {
+	wall: number;
+	/** Distance along the wall in metres; defaults to the whole wall. */
+	from?: number;
+	to?: number;
+	bottom: number;
+	top: number;
+	material: MaterialRef;
+}
+
 export interface Room {
 	height: number;
 	wallThickness?: number;
@@ -67,6 +92,7 @@ export interface Room {
 	outline: Vec2[];
 	openings?: Opening[];
 	partitions?: Partition[];
+	finishes?: Finish[];
 	balcony?: { wall: number; depth?: number };
 	labels?: { text: Text; x: number; y: number }[];
 	/** Override the dimension label of a wall, keyed by wall index. */
@@ -127,6 +153,8 @@ export interface Kitchen {
 	upperTop?: number;
 	upperDepth?: number;
 	led?: boolean;
+	/** `bar`: handle bars; `gola`: recessed channel profiles; `none`: push-to-open. */
+	handleStyle?: 'bar' | 'gola' | 'none';
 	materials?: {
 		fronts?: MaterialRef;
 		/** Defaults to a darker shade of the fronts. */
@@ -135,7 +163,10 @@ export interface Kitchen {
 		worktop?: MaterialRef;
 		splashback?: MaterialRef;
 		handles?: MaterialRef;
+		/** Channel profiles when `handleStyle` is `gola`; defaults to the handles material. */
+		gola?: MaterialRef;
 		tap?: MaterialRef;
+		sink?: MaterialRef;
 	};
 	runs: KitchenRun[];
 }

@@ -1,12 +1,18 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import type { Design, DesignObject, MaterialDef, Text } from '../schema/types';
 import { tr } from '../schema/validate';
 import { CATALOG, type CatalogContext } from './catalog';
 import { buildKitchen } from './kitchen';
 import { MaterialLibrary } from './materials';
-import { box, disposeTree, pbox, rng, V, w3 } from './util';
+import { box, disposeTree, pbox, rng, scaleUV, V, w3 } from './util';
 
 export interface ViewInfo {
 	id: string;
@@ -70,7 +76,7 @@ export class Engine {
 	private walls: Wall[] = [];
 	private corners: { mat: THREE.MeshStandardMaterial; a: number; b: number }[] = [];
 	private labels: { obj: CSS2DObject; text: Text }[] = [];
-	private interiorLights: THREE.PointLight[] = [];
+	private interiorLights: THREE.Light[] = [];
 	private objectNodes: THREE.Group[] = [];
 	private viewsMap: Record<string, CameraView> = {};
 	private mode = 'orbit';
@@ -88,6 +94,9 @@ export class Engine {
 	private lang = 'en';
 	private tmp = new THREE.Vector3();
 	private ray = new THREE.Raycaster();
+	private composer: EffectComposer;
+	private ao: GTAOPass;
+	private highQuality: boolean;
 
 	constructor(
 		private el: HTMLElement,
@@ -98,8 +107,13 @@ export class Engine {
 		this.renderer.setPixelRatio(Math.min(devicePixelRatio, small ? 1.5 : 2));
 		this.renderer.shadowMap.enabled = true;
 		this.renderer.shadowMap.type = THREE.PCFShadowMap;
-		this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-		this.renderer.toneMappingExposure = 1.05;
+		this.renderer.toneMapping = THREE.NeutralToneMapping;
+		this.renderer.toneMappingExposure = 1.0;
+		RectAreaLightUniformsLib.init();
+		const pmrem = new THREE.PMREMGenerator(this.renderer);
+		this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+		this.scene.environmentIntensity = 0.55;
+		pmrem.dispose();
 		el.appendChild(this.renderer.domElement);
 		this.labelsRenderer.domElement.className = 'rf-labels';
 		el.appendChild(this.labelsRenderer.domElement);
@@ -108,8 +122,7 @@ export class Engine {
 		this.controls.enableDamping = true;
 		this.controls.dampingFactor = 0.08;
 
-		this.scene.add(new THREE.HemisphereLight('#ffffff', '#cdbfab', 1.05));
-		this.scene.add(new THREE.AmbientLight('#ffffff', 0.35));
+		this.scene.add(new THREE.HemisphereLight('#ffffff', '#cdbfab', 0.55));
 		const sz = small ? 1024 : 2048;
 		this.sun.castShadow = true;
 		this.sun.shadow.mapSize.set(sz, sz);
@@ -125,6 +138,22 @@ export class Engine {
 		ground.position.y = -0.004;
 		ground.receiveShadow = true;
 		this.scene.add(ground, this.world);
+
+		const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+		this.composer = new EffectComposer(this.renderer, target);
+		this.composer.addPass(new RenderPass(this.scene, this.camera));
+		this.ao = new GTAOPass(this.scene, this.camera, 1, 1);
+		this.ao.updateGtaoMaterial({
+			radius: 0.35,
+			distanceExponent: 1.5,
+			thickness: 1.2,
+			scale: 1.2,
+			samples: 16
+		});
+		this.ao.blendIntensity = 0.9;
+		this.composer.addPass(this.ao);
+		this.composer.addPass(new OutputPass());
+		this.highQuality = !small;
 
 		this.renderer.domElement.addEventListener('dblclick', this.onDoubleClick);
 		this.ro = new ResizeObserver(() => this.resize());
@@ -250,6 +279,15 @@ export class Engine {
 		this.applyLabels(on && !this.inside);
 	}
 
+	/** Ambient occlusion and multisampling; heavier on the GPU. */
+	setQuality(high: boolean) {
+		this.highQuality = high;
+	}
+
+	get quality() {
+		return this.highQuality;
+	}
+
 	setCutaway(on: boolean) {
 		this.cutaway = on;
 	}
@@ -295,6 +333,8 @@ export class Engine {
 		this.renderer.domElement.removeEventListener('dblclick', this.onDoubleClick);
 		this.clear();
 		this.controls.dispose();
+		this.ao.dispose();
+		this.composer.dispose();
 		this.renderer.dispose();
 		this.renderer.domElement.remove();
 		this.labelsRenderer.domElement.remove();
@@ -355,8 +395,8 @@ export class Engine {
 		const g = this.objectNodes[i];
 		if (!g) return;
 		g.traverse((x) => {
-			const l = x as THREE.PointLight;
-			if (l.isPointLight) this.interiorLights = this.interiorLights.filter((y) => y !== l);
+			const l = x as THREE.Light;
+			if (l.isLight) this.interiorLights = this.interiorLights.filter((y) => y !== l);
 		});
 		disposeTree(g, this.lib.owned());
 		g.removeFromParent();
@@ -417,8 +457,8 @@ export class Engine {
 		this.ceiling.castShadow = true;
 		this.ceiling.visible = false;
 		this.world.add(this.ceiling);
-		const tileM = lib.get('tile'),
-			stoneM = lib.get('stone'),
+		const tileM = lib.get('hall-tile'),
+			stoneM = lib.get('concrete'),
 			railM = lib.get('steel-dark');
 		const meshM = lib.get({ type: 'solid', color: '#6b6b68', opacity: 0.35 });
 
@@ -521,8 +561,24 @@ export class Engine {
 				m.position.set(L / 2, 0.5, T + dp - 0.04);
 				g.add(m);
 			}
+			const finishMats: THREE.MeshStandardMaterial[] = [];
+			for (const f of room.finishes ?? []) {
+				if (f.wall !== i) continue;
+				const a = Math.max(0, f.from ?? 0),
+					b = Math.min(L, f.to ?? L),
+					hh = f.top - f.bottom;
+				if (b - a < 0.01 || hh <= 0) continue;
+				const fm = lib.fading(f.material, 'white');
+				finishMats.push(fm);
+				// Metre UVs so tile and stone textures keep their real size.
+				const geo = scaleUV(new THREE.BoxGeometry(b - a, hh, 0.008), b - a, hh);
+				const m = new THREE.Mesh(geo, fm);
+				m.position.set((a + b) / 2, f.bottom + hh / 2, -0.004);
+				m.receiveShadow = true;
+				g.add(m);
+			}
 			this.walls.push({
-				mats: [wallM, frameM, trimM, glassM, sillM],
+				mats: [wallM, frameM, trimM, glassM, sillM, ...finishMats],
 				mid: w3((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, H / 2),
 				normal,
 				fade: 0
@@ -735,6 +791,7 @@ export class Engine {
 			h = this.el.clientHeight;
 		if (!w || !h) return;
 		this.renderer.setSize(w, h);
+		this.composer?.setSize(w, h);
 		this.labelsRenderer.setSize(w, h);
 		this.camera.aspect = w / h;
 		this.camera.updateProjectionMatrix();
@@ -774,7 +831,8 @@ export class Engine {
 		}
 		for (const c of this.corners)
 			this.fade([c.mat], Math.max(this.walls[c.a].fade, this.walls[c.b].fade));
-		this.renderer.render(this.scene, this.camera);
+		if (this.highQuality) this.composer.render();
+		else this.renderer.render(this.scene, this.camera);
 		this.labelsRenderer.render(this.scene, this.camera);
 	}
 }

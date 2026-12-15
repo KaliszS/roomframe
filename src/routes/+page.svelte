@@ -36,6 +36,7 @@
 	let issues = $state<string[]>([]);
 	let showDims = $state(true);
 	let cutaway = $state(true);
+	let quality = $state(true);
 	let ready = $state(false);
 	let failed = $state(false);
 	let example = $state<string | null>('studio');
@@ -260,6 +261,9 @@
 	$effect(() => {
 		engine?.setCutaway(cutaway);
 	});
+	$effect(() => {
+		engine?.setQuality(quality);
+	});
 
 	onMount(() => {
 		try {
@@ -271,6 +275,7 @@
 			failed = true;
 			return;
 		}
+		quality = engine.quality;
 		syncBackground();
 		const mo = new MutationObserver(syncBackground);
 		mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
@@ -497,6 +502,7 @@
 		<h2>{t('display')}</h2>
 		<label class="check"><input type="checkbox" bind:checked={showDims} /> {t('dimensions')}</label>
 		<label class="check"><input type="checkbox" bind:checked={cutaway} /> {t('cutaway')}</label>
+		<label class="check"><input type="checkbox" bind:checked={quality} /> {t('quality')}</label>
 
 		<details>
 			<summary>{t('about')}</summary>

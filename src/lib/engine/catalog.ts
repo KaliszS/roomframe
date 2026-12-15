@@ -10,7 +10,7 @@ export interface CatalogContext {
 	H: number;
 	rnd: (a?: number, b?: number) => number;
 	/** Lights that switch on in the walk-in views. */
-	interiorLights: THREE.PointLight[];
+	interiorLights: THREE.Light[];
 	warn: (msg: string) => void;
 }
 
@@ -461,18 +461,43 @@ export const CATALOG: Record<string, Builder> = {
 			k = num(o.spots, 4),
 			m = slot(o, c, 'body', 'white');
 		box(g, w, 0.03, 0.045, m, 0, c.H - 0.015, 0);
-		for (let j = 0; j < k; j++)
-			cyl(
+		const lens = c.lib.get('opal');
+		for (let j = 0; j < k; j++) {
+			const x = -w / 2 + 0.15 + (j * (w - 0.3)) / Math.max(1, k - 1);
+			const tilt = num(o.tilt, 0.25);
+			const head = new THREE.Group();
+			head.position.set(x, c.H - 0.03, 0);
+			head.rotation.x = -tilt;
+			g.add(head);
+			cyl(head, 0.032, 0.032, 0.12, m, 0, -0.06, 0, 20);
+			cyl(head, 0.026, 0.026, 0.004, lens, 0, -0.121, 0, 20, false);
+			const spot = new THREE.SpotLight('#ffe3bf', 0, 6, 0.55, 0.65, 2);
+			spot.position.set(0, -0.12, 0);
+			spot.target.position.set(0, -2, 0);
+			spot.userData.on = 7;
+			head.add(spot, spot.target);
+			c.interiorLights.push(spot);
+		}
+	},
+	utensils(o, g, c) {
+		cyl(g, 0.055, 0.05, 0.14, slot(o, c, 'pot', '#d9d2c6'), 0, 0.07, 0, 20);
+		const wood = c.lib.get({ type: 'wood', color: '#c99a6a' });
+		for (const [x, z, r] of [
+			[-0.015, 0.01, 0.12],
+			[0.02, -0.01, -0.1],
+			[0, 0.02, 0.05]
+		]) {
+			const u = cyl(g, 0.006, 0.006, 0.3, wood, x, 0.2, z, 8);
+			u.rotation.z = r;
+			add(
 				g,
-				0.032,
-				0.032,
-				0.1,
-				m,
-				-w / 2 + 0.15 + (j * (w - 0.3)) / Math.max(1, k - 1),
-				c.H - 0.09,
-				0,
-				16
-			).rotation.z = 0.25;
+				new THREE.SphereGeometry(0.022, 12, 8),
+				wood,
+				x - Math.sin(r) * 0.15,
+				0.35,
+				z
+			).scale.set(1, 0.4, 0.7);
+		}
 	},
 	cuttingBoard(o, g, c) {
 		box(g, 0.35, 0.38, 0.025, slot(o, c, 'body', '#8a6544'), 0, 0.19, 0).rotation.x = 0.1;
