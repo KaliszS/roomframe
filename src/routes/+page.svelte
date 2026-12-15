@@ -37,7 +37,28 @@
 	let showDims = $state(true);
 	let cutaway = $state(true);
 	let quality = $state(true);
+	let photo = $state(false);
+	let photoSamples = $state(-1);
+
+	async function togglePhoto() {
+		if (!engine) return;
+		photo = !photo;
+		photoSamples = -1;
+		await engine.setPhoto(photo);
+	}
+
+	async function savePhoto() {
+		const blob = await engine?.savePhoto();
+		if (!blob) return;
+		const a = document.createElement('a');
+		a.href = URL.createObjectURL(blob);
+		a.download = 'roomframe-photo.png';
+		a.click();
+		setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+	}
 	let showCodes = $state(false);
+	const TABS = ['options', 'design', 'models'] as const;
+	let tab = $state<(typeof TABS)[number]>('options');
 	let ready = $state(false);
 	let failed = $state(false);
 	let example = $state<string | null>('studio');
@@ -46,8 +67,8 @@
 	let pasteOpen = $state(false);
 	let pasteText = $state('');
 	let dragging = $state(false);
-	let fileInput: HTMLInputElement;
-	let modelInput: HTMLInputElement;
+	let fileInput = $state() as HTMLInputElement;
+	let modelInput = $state() as HTMLInputElement;
 
 	const lang = $derived(i18n.lang);
 	const nf = (v: number, d = 1) =>
@@ -285,7 +306,10 @@
 		try {
 			engine = new Engine(stage, {
 				onWarning: (m) => (status = m),
-				onViewChange: (id) => (current = id)
+				onViewChange: (id) => (current = id),
+				onPhoto: (n) => {
+					if (n !== photoSamples) photoSamples = n;
+				}
 			});
 		} catch {
 			failed = true;
@@ -329,6 +353,70 @@
 
 <main class="app" class:dragging>
 	<section class="stage" bind:this={stage} aria-label="3D view">
+		{#if ready && !failed}
+			<div class="bar top">
+				<div class="chips views" role="group" aria-label={t('views')}>
+					{#each views as v (v.id)}
+						<button
+							class:on={current === v.id}
+							aria-pressed={current === v.id}
+							onclick={() => setView(v.id)}
+						>
+							{tr(v.name, lang)}
+						</button>
+					{/each}
+				</div>
+				<div class="chips" role="group" aria-label={t('display')}>
+					<button
+						class:on={showDims}
+						aria-pressed={showDims}
+						title={t('dimensions')}
+						onclick={() => (showDims = !showDims)}
+					>
+						{t('dimsShort')}
+					</button>
+					<button
+						class:on={cutaway}
+						aria-pressed={cutaway}
+						title={t('cutaway')}
+						onclick={() => (cutaway = !cutaway)}
+					>
+						{t('cutShort')}
+					</button>
+					<button
+						class:on={quality}
+						aria-pressed={quality}
+						title={t('quality')}
+						onclick={() => (quality = !quality)}
+					>
+						HQ
+					</button>
+				</div>
+			</div>
+			<div class="bar bottom">
+				{#if photo}
+					<span class="badge" aria-live="polite">
+						{photoSamples < 0
+							? t('photoPreparing')
+							: photoSamples >= 400
+								? t('photoDone')
+								: `${t('photoRendering')} ${Math.round((photoSamples / 400) * 100)}%`}
+					</span>
+					<button class="chip" onclick={savePhoto} disabled={photoSamples < 0}>
+						{t('photoSave')}
+					</button>
+				{/if}
+				<button
+					class="chip strong"
+					class:on={photo}
+					aria-pressed={photo}
+					onclick={togglePhoto}
+					title={t('photoHint')}
+				>
+					{photo ? t('photoExit') : t('photo')}
+				</button>
+			</div>
+		{/if}
 		{#if failed}
 			<p class="overlay">{t('noWebgl')}</p>
 		{:else if !ready}
@@ -354,52 +442,19 @@
 			</div>
 		</header>
 
-		<h2>{t('views')}</h2>
-		<div class="grid3">
-			{#each views as v (v.id)}
-				<button class:on={current === v.id} onclick={() => setView(v.id)}>
-					{tr(v.name, lang)}
+		<div class="tabs" role="tablist">
+			{#each TABS as tb (tb)}
+				<button
+					role="tab"
+					aria-selected={tab === tb}
+					class:sel={tab === tb}
+					onclick={() => (tab = tb)}
+				>
+					{t(tb)}
 				</button>
 			{/each}
 		</div>
-		<p class="hint">{t('hint')}</p>
 
-		<h2>{t('design')}</h2>
-		<div class="seg">
-			{#each EXAMPLES as ex (ex.id)}
-				<button class:on={example === ex.id} onclick={() => loadExample(ex.id)}>
-					{tr(ex.name, lang)}
-				</button>
-			{/each}
-		</div>
-		<div class="grid2">
-			<button onclick={() => fileInput.click()}>{t('load')}</button>
-			<button onclick={() => (pasteOpen = !pasteOpen)} aria-expanded={pasteOpen}>
-				{t('paste')}
-			</button>
-			<button onclick={download}>{t('save')}</button>
-			<button onclick={copy}>{t('copy')}</button>
-		</div>
-		<input
-			bind:this={fileInput}
-			class="vh"
-			type="file"
-			accept=".json,application/json"
-			onchange={(e) => {
-				handleFiles(e.currentTarget.files);
-				e.currentTarget.value = '';
-			}}
-		/>
-		{#if pasteOpen}
-			<div class="paste">
-				<label for="paste">{t('pasteHelp')}</label>
-				<textarea id="paste" bind:value={pasteText} rows="6" spellcheck="false"></textarea>
-				<div class="grid2">
-					<button onclick={() => (pasteOpen = false)}>{t('cancel')}</button>
-					<button class="on" onclick={applyPaste}>{t('apply')}</button>
-				</div>
-			</div>
-		{/if}
 		<div class="status" role="status">
 			{status}
 			{#if issues.length}
@@ -409,138 +464,184 @@
 			{/if}
 		</div>
 
-		{#if design?.options?.length}
-			<h2>{t('options')}</h2>
-			{#if hasCodes}
-				<label class="check">
-					<input type="checkbox" bind:checked={showCodes} />
-					{t('showCodes')}
-				</label>
+		{#if tab === 'options'}
+			{#if design?.options?.length}
+				{#each design.options as o (o.id)}
+					{@const sel = selected(o)}
+					<section class="option">
+						<div class="ohead">
+							<h2>{tr(o.label, lang)}</h2>
+							<p>
+								<strong>{sel >= 0 ? choiceName(o.choices[sel]) : t('custom')}</strong>
+								{#if sel >= 0 && choiceSub(o.choices[sel])}<span>
+										{choiceSub(o.choices[sel])}
+									</span>{/if}
+							</p>
+						</div>
+						<div class="cards">
+							{#each o.choices as c, ci (ci)}
+								<button
+									class="card"
+									aria-pressed={sel === ci}
+									title={choiceName(c, true)}
+									onclick={() => choose(o, c)}
+								>
+									<span class="chipcol" style={swatch(c)}></span>
+									<span class="cname">{choiceName(c)}</span>
+								</button>
+							{/each}
+							{#if o.custom}
+								<label class="card custom" title={t('custom')}>
+									<input
+										type="color"
+										aria-label={t('custom')}
+										value={currentColor(o)}
+										oninput={(e) => customColor(o, e.currentTarget.value)}
+									/>
+									<span class="chipcol"></span>
+									<span class="cname">{t('custom')}</span>
+								</label>
+							{/if}
+						</div>
+					</section>
+				{/each}
+				{#if hasCodes}
+					<label class="check">
+						<input type="checkbox" bind:checked={showCodes} />
+						{t('showCodes')}
+					</label>
+				{/if}
+			{:else}
+				<p class="muted">{t('noOptions')}</p>
 			{/if}
-			{#each design.options as o (o.id)}
-				{@const sel = selected(o)}
-				<div class="option">
-					<p class="olabel">
-						{tr(o.label, lang)}
-						<strong>{sel >= 0 ? choiceName(o.choices[sel]) : t('custom')}</strong>
-					</p>
-					{#if sel >= 0 && choiceSub(o.choices[sel])}
-						<p class="osub">{choiceSub(o.choices[sel])}</p>
-					{/if}
-					<div class="swatches">
-						{#each o.choices as c, ci (ci)}
-							<button
-								class="sw"
-								aria-pressed={sel === ci}
-								aria-label={choiceName(c, true)}
-								title={choiceName(c, true)}
-								onclick={() => choose(o, c)}
-							>
-								<span style={swatch(c)}></span>
-							</button>
-						{/each}
-						{#if o.custom}
-							<label class="sw custom" title={t('custom')}>
-								<input
-									type="color"
-									aria-label={t('custom')}
-									value={currentColor(o)}
-									oninput={(e) => customColor(o, e.currentTarget.value)}
-								/>
-								<span></span>
-							</label>
-						{/if}
+		{:else if tab === 'design'}
+			<h2>{t('examples')}</h2>
+			<div class="seg">
+				{#each EXAMPLES as ex (ex.id)}
+					<button class:on={example === ex.id} onclick={() => loadExample(ex.id)}>
+						{tr(ex.name, lang)}
+					</button>
+				{/each}
+			</div>
+			<div class="grid2">
+				<button onclick={() => fileInput.click()}>{t('load')}</button>
+				<button onclick={() => (pasteOpen = !pasteOpen)} aria-expanded={pasteOpen}>
+					{t('paste')}
+				</button>
+				<button onclick={download}>{t('save')}</button>
+				<button onclick={copy}>{t('copy')}</button>
+			</div>
+			<input
+				bind:this={fileInput}
+				class="vh"
+				type="file"
+				accept=".json,application/json"
+				onchange={(e) => {
+					handleFiles(e.currentTarget.files);
+					e.currentTarget.value = '';
+				}}
+			/>
+			{#if pasteOpen}
+				<div class="paste">
+					<label for="paste">{t('pasteHelp')}</label>
+					<textarea id="paste" bind:value={pasteText} rows="6" spellcheck="false"></textarea>
+					<div class="grid2">
+						<button onclick={() => (pasteOpen = false)}>{t('cancel')}</button>
+						<button class="on" onclick={applyPaste}>{t('apply')}</button>
 					</div>
+				</div>
+			{/if}
+			<div class="status" role="status">
+				{status}
+				{#if issues.length}
+					<ul>
+						{#each issues.slice(0, 8) as i (i)}<li><code>{i}</code></li>{/each}
+					</ul>
+				{/if}
+			</div>
+
+			{#if stats}
+				<dl class="stats">
+					<div>
+						<dt>{t('area')}</dt>
+						<dd>{nf(stats.area)} m²</dd>
+					</div>
+					<div>
+						<dt>{t('height')}</dt>
+						<dd>{nf(stats.height, 2)} m</dd>
+					</div>
+					<div>
+						<dt>{t('volume')}</dt>
+						<dd>{nf(stats.volume)} m³</dd>
+					</div>
+					<div>
+						<dt>{t('perimeter')}</dt>
+						<dd>{nf(stats.perimeter)} m</dd>
+					</div>
+					<div>
+						<dt>{t('walls')}</dt>
+						<dd>≈ {nf(stats.wallArea, 0)} m²</dd>
+					</div>
+				</dl>
+			{/if}
+
+			<p class="hint">{t('hint')}</p>
+			<details>
+				<summary>{t('about')}</summary>
+				<p class="muted">{t('aboutText')}</p>
+				<p><a href={asset('schema/v1.json')} target="_blank" rel="noopener">{t('schema')}</a></p>
+			</details>
+		{:else}
+			<button class="wide" onclick={() => modelInput.click()}>{t('addModel')}</button>
+			<input
+				bind:this={modelInput}
+				class="vh"
+				type="file"
+				accept=".glb,.gltf,model/gltf-binary"
+				onchange={(e) => {
+					handleFiles(e.currentTarget.files);
+					e.currentTarget.value = '';
+				}}
+			/>
+			{#each models as m (m.i)}
+				<div class="model">
+					<p>{m.o.name ?? 'model'}</p>
+					<label>
+						x <input
+							type="number"
+							step="0.05"
+							value={m.o.x}
+							onchange={(e) => updateModel(m.i, 'x', e.currentTarget.valueAsNumber)}
+						/>
+					</label>
+					<label>
+						y <input
+							type="number"
+							step="0.05"
+							value={m.o.y}
+							onchange={(e) => updateModel(m.i, 'y', e.currentTarget.valueAsNumber)}
+						/>
+					</label>
+					<label>
+						{t('rotation')}
+						<input
+							type="number"
+							step="15"
+							value={m.o.rot ?? 0}
+							onchange={(e) => updateModel(m.i, 'rot', e.currentTarget.valueAsNumber)}
+						/>
+					</label>
+					<button onclick={() => removeModel(m.i)}>{t('remove')}</button>
 				</div>
 			{/each}
 		{/if}
-
-		<h2>{t('models')}</h2>
-		<button class="wide" onclick={() => modelInput.click()}>{t('addModel')}</button>
-		<input
-			bind:this={modelInput}
-			class="vh"
-			type="file"
-			accept=".glb,.gltf,model/gltf-binary"
-			onchange={(e) => {
-				handleFiles(e.currentTarget.files);
-				e.currentTarget.value = '';
-			}}
-		/>
-		{#each models as m (m.i)}
-			<div class="model">
-				<p>{m.o.name ?? 'model'}</p>
-				<label>
-					x <input
-						type="number"
-						step="0.05"
-						value={m.o.x}
-						onchange={(e) => updateModel(m.i, 'x', e.currentTarget.valueAsNumber)}
-					/>
-				</label>
-				<label>
-					y <input
-						type="number"
-						step="0.05"
-						value={m.o.y}
-						onchange={(e) => updateModel(m.i, 'y', e.currentTarget.valueAsNumber)}
-					/>
-				</label>
-				<label>
-					{t('rotation')}
-					<input
-						type="number"
-						step="15"
-						value={m.o.rot ?? 0}
-						onchange={(e) => updateModel(m.i, 'rot', e.currentTarget.valueAsNumber)}
-					/>
-				</label>
-				<button onclick={() => removeModel(m.i)}>{t('remove')}</button>
-			</div>
-		{/each}
-
-		{#if stats}
-			<dl class="stats">
-				<div>
-					<dt>{t('area')}</dt>
-					<dd>{nf(stats.area)} m²</dd>
-				</div>
-				<div>
-					<dt>{t('height')}</dt>
-					<dd>{nf(stats.height, 2)} m</dd>
-				</div>
-				<div>
-					<dt>{t('volume')}</dt>
-					<dd>{nf(stats.volume)} m³</dd>
-				</div>
-				<div>
-					<dt>{t('perimeter')}</dt>
-					<dd>{nf(stats.perimeter)} m</dd>
-				</div>
-				<div>
-					<dt>{t('walls')}</dt>
-					<dd>≈ {nf(stats.wallArea, 0)} m²</dd>
-				</div>
-			</dl>
-		{/if}
-
-		<h2>{t('display')}</h2>
-		<label class="check"><input type="checkbox" bind:checked={showDims} /> {t('dimensions')}</label>
-		<label class="check"><input type="checkbox" bind:checked={cutaway} /> {t('cutaway')}</label>
-		<label class="check"><input type="checkbox" bind:checked={quality} /> {t('quality')}</label>
-
-		<details>
-			<summary>{t('about')}</summary>
-			<p class="muted">{t('aboutText')}</p>
-			<p><a href={asset('schema/v1.json')} target="_blank" rel="noopener">{t('schema')}</a></p>
-		</details>
 	</aside>
 </main>
 
 <style>
 	.app {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) 360px;
+		grid-template-columns: minmax(0, 1fr) 400px;
 		height: 100dvh;
 	}
 	.stage {
@@ -553,6 +654,80 @@
 		display: block;
 		position: absolute;
 		inset: 0;
+	}
+	.bar {
+		position: absolute;
+		left: 10px;
+		right: 10px;
+		z-index: 3;
+		display: flex;
+		gap: 8px;
+		pointer-events: none;
+	}
+	.bar > * {
+		pointer-events: auto;
+	}
+	.bar.top {
+		top: 10px;
+		justify-content: space-between;
+		align-items: start;
+	}
+	.bar.bottom {
+		bottom: 10px;
+		justify-content: flex-end;
+		align-items: center;
+		flex-wrap: wrap;
+	}
+	.chips {
+		display: flex;
+		background: color-mix(in srgb, var(--bg) 88%, transparent);
+		backdrop-filter: blur(8px);
+		border: 1px solid var(--line);
+		border-radius: 999px;
+		padding: 3px;
+		gap: 2px;
+		max-width: 100%;
+		overflow-x: auto;
+		scrollbar-width: none;
+	}
+	.chips button,
+	.chip,
+	.badge {
+		min-height: 34px;
+		padding: 0 12px;
+		border: 0;
+		border-radius: 999px;
+		font-size: 14px;
+		white-space: nowrap;
+		background: transparent;
+		color: var(--ink);
+	}
+	.chips button.on {
+		background: var(--ink);
+		color: var(--bg);
+		font-weight: 600;
+	}
+	.chip,
+	.badge {
+		background: color-mix(in srgb, var(--bg) 88%, transparent);
+		backdrop-filter: blur(8px);
+		border: 1px solid var(--line);
+		display: inline-flex;
+		align-items: center;
+	}
+	.badge {
+		color: var(--mut);
+		font-variant-numeric: tabular-nums;
+	}
+	.chip.strong {
+		font-weight: 700;
+		min-height: 40px;
+		padding: 0 16px;
+	}
+	.chip.on {
+		background: var(--accent);
+		border-color: #111;
+		color: #111;
 	}
 	.overlay {
 		position: absolute;
@@ -572,7 +747,7 @@
 		font-size: 20px;
 	}
 	aside {
-		padding: 22px 22px 40px;
+		padding: 20px 20px 40px;
 		overflow-y: auto;
 		border-left: 1px solid var(--line);
 	}
@@ -583,16 +758,18 @@
 		align-items: start;
 	}
 	h1 {
-		font-size: 34px;
+		font-size: 30px;
 		line-height: 1.05;
 		font-weight: 600;
 		margin: 0 0 4px;
 	}
 	h2 {
-		font-size: 15px;
-		font-weight: 500;
+		font-size: 13px;
+		font-weight: 600;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
 		color: var(--mut);
-		margin: 22px 0 8px;
+		margin: 18px 0 8px;
 	}
 	.muted,
 	.hint {
@@ -601,7 +778,7 @@
 	}
 	.hint {
 		font-size: 14px;
-		margin-top: 8px;
+		margin-top: 14px;
 	}
 	button {
 		min-height: 44px;
@@ -612,6 +789,11 @@
 		cursor: pointer;
 		font-size: 15px;
 		line-height: 1.15;
+		color: var(--ink);
+	}
+	button:disabled {
+		opacity: 0.5;
+		cursor: default;
 	}
 	button.on {
 		background: var(--accent);
@@ -619,8 +801,30 @@
 		color: #111;
 		font-weight: 700;
 	}
+	.tabs {
+		display: grid;
+		grid-auto-flow: column;
+		grid-auto-columns: minmax(0, 1fr);
+		margin: 16px -20px 0;
+		border-bottom: 1px solid var(--line);
+		position: sticky;
+		top: -20px;
+		background: var(--bg);
+		z-index: 2;
+	}
+	.tabs button {
+		border: 0;
+		border-bottom: 3px solid transparent;
+		border-radius: 0;
+		min-height: 46px;
+		color: var(--mut);
+		font-weight: 600;
+	}
+	.tabs button.sel {
+		color: var(--ink);
+		border-bottom-color: var(--accent);
+	}
 	.grid2,
-	.grid3,
 	.seg {
 		display: grid;
 		gap: 6px;
@@ -628,9 +832,6 @@
 	.grid2 {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 		margin-top: 6px;
-	}
-	.grid3 {
-		grid-template-columns: repeat(3, minmax(0, 1fr));
 	}
 	.seg {
 		grid-auto-flow: column;
@@ -642,6 +843,7 @@
 	}
 	.wide {
 		width: 100%;
+		margin-top: 16px;
 	}
 	.vh {
 		position: absolute;
@@ -670,8 +872,10 @@
 	.status {
 		font-size: 14px;
 		color: var(--mut);
-		min-height: 1.4em;
 		margin-top: 8px;
+	}
+	.status:empty {
+		display: none;
 	}
 	.status ul {
 		margin: 4px 0 0;
@@ -682,44 +886,57 @@
 		font-size: 13px;
 	}
 	.option {
-		margin-bottom: 12px;
+		padding: 4px 0 14px;
+		border-bottom: 1px solid var(--line);
 	}
-	.olabel {
-		margin: 0 0 6px;
+	.ohead h2 {
+		margin-bottom: 2px;
+	}
+	.ohead p {
+		margin: 0 0 10px;
 		font-size: 15px;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 2px 8px;
+		align-items: baseline;
 	}
-	.osub {
-		margin: -4px 0 8px;
+	.ohead span {
 		font-size: 13px;
 		color: var(--mut);
 	}
-	.swatches {
-		display: flex;
-		flex-wrap: wrap;
+	.cards {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
 		gap: 8px;
 	}
-	.sw {
-		width: 44px;
-		height: 44px;
-		padding: 0;
-		border-radius: 50%;
-		border: 1px solid var(--line);
+	.card {
 		display: grid;
-		place-items: center;
+		grid-template-rows: auto 1fr;
+		gap: 6px;
+		padding: 5px 5px 7px;
+		border: 1px solid var(--line);
+		border-radius: 8px;
+		min-height: 0;
+		text-align: left;
 		position: relative;
 		cursor: pointer;
+		font-size: 12px;
 	}
-	.sw[aria-pressed='true'] {
-		border: 3px solid var(--ink);
-		background: transparent;
+	.card[aria-pressed='true'] {
+		border: 2px solid var(--ink);
+		padding: 4px 4px 6px;
 	}
-	.sw span {
-		width: 32px;
-		height: 32px;
-		border-radius: 50%;
-		box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15);
+	.chipcol {
+		display: block;
+		aspect-ratio: 4 / 3;
+		border-radius: 5px;
+		box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
 	}
-	.custom span {
+	.cname {
+		line-height: 1.2;
+		overflow-wrap: anywhere;
+	}
+	.custom .chipcol {
 		background: conic-gradient(#e74c3c, #f1c40f, #2ecc71, #1abc9c, #3498db, #9b59b6, #e74c3c);
 	}
 	.custom input {
@@ -735,7 +952,7 @@
 		grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
 		gap: 6px;
 		align-items: end;
-		margin-top: 10px;
+		margin-top: 12px;
 		font-size: 13px;
 	}
 	.model p {
@@ -764,7 +981,7 @@
 		gap: 1px;
 		background: var(--line);
 		border: 1px solid var(--line);
-		margin: 22px 0 0;
+		margin: 18px 0 0;
 	}
 	.stats div {
 		background: var(--bg);
@@ -790,6 +1007,7 @@
 		min-height: 40px;
 		font-size: 15px;
 		cursor: pointer;
+		margin-top: 8px;
 	}
 	.check input {
 		width: 20px;
@@ -810,13 +1028,38 @@
 	}
 	@media (max-width: 820px) {
 		.app {
-			grid-template-columns: 1fr;
-			grid-template-rows: 62dvh auto;
+			display: block;
 			height: auto;
+		}
+		/* The 3D view stays on screen while the options scroll underneath. */
+		.stage {
+			position: sticky;
+			top: 0;
+			height: 52dvh;
+			z-index: 5;
+			border-bottom: 1px solid var(--line);
+		}
+		.bar.top {
+			flex-direction: column;
+			align-items: stretch;
+		}
+		.bar.top .chips:last-child {
+			align-self: flex-end;
 		}
 		aside {
 			border-left: 0;
-			border-top: 1px solid var(--line);
+			padding: 14px 14px 40px;
+			overflow: visible;
+		}
+		header h1 {
+			font-size: 24px;
+		}
+		.tabs {
+			margin: 12px -14px 0;
+			top: 52dvh;
+		}
+		.cards {
+			grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
 		}
 	}
 </style>

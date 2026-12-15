@@ -31,7 +31,9 @@
 	},
 	"dependencies": {
 		"@fontsource-variable/hanken-grotesk": "^5.3.1",
-		"three": "^0.187.0"
+		"three": "^0.187.0",
+		"three-gpu-pathtracer": "^0.0.24",
+		"three-mesh-bvh": "^0.10.1"
 	},
 	"description": "3D interior viewer driven by a single JSON design file",
 	"license": "MIT",

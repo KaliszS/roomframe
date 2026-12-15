@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { DesignObject, MaterialRef } from '../schema/types';
 import type { MaterialLibrary } from './materials';
 import { add, box, cyl, rbox, scaleUV, V } from './util';
@@ -34,7 +35,9 @@ function leaves(
 	count: number,
 	sc: number
 ) {
-	const im = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 6, 4), mat, count);
+	// One merged mesh (not instancing), so the photo-mode path tracer sees every leaf.
+	const leaf = new THREE.SphereGeometry(1, 6, 4);
+	const parts: THREE.BufferGeometry[] = [];
 	const m4 = new THREE.Matrix4(),
 		q = new THREE.Quaternion(),
 		e = new THREE.Euler(),
@@ -46,8 +49,11 @@ function leaves(
 		p.set(cx + Math.cos(a) * rr * rx, cy + c.rnd(-ry, ry), cz + Math.sin(a) * rr * rx);
 		q.setFromEuler(e.set(c.rnd(0, 3), c.rnd(0, 3), c.rnd(0, 3)));
 		m4.compose(p, q, s);
-		im.setMatrixAt(i, m4);
+		parts.push(leaf.clone().applyMatrix4(m4));
 	}
+	const im = new THREE.Mesh(mergeGeometries(parts), mat);
+	leaf.dispose();
+	for (const x of parts) x.dispose();
 	im.castShadow = true;
 	g.add(im);
 }
