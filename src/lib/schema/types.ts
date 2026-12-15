@@ -218,7 +218,7 @@ export interface OptionChoice {
 	swatch?: string;
 	/** Manufacturer's colour code, e.g. `K023 SU`. Shown on demand. */
 	code?: string;
-	/** Manufacturer or product line, e.g. `Kronospan`. */
+	/** Manufacturer or product line shown under the choice name. */
 	brand?: string;
 	/** Short note about the material, e.g. `{ "en": "acrylic", "pl": "akryl" }`. */
 	note?: Text;
