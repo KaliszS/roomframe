@@ -130,7 +130,7 @@ export class Engine {
 		const small = matchMedia('(max-width: 820px)').matches;
 		this.small = small;
 		this.renderer = new THREE.WebGLRenderer({ antialias: true });
-		this.renderer.setPixelRatio(Math.min(devicePixelRatio, small ? 1.5 : 2));
+		this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 		this.renderer.shadowMap.enabled = true;
 		this.renderer.shadowMap.type = THREE.PCFShadowMap;
 		this.renderer.toneMapping = THREE.NeutralToneMapping;
@@ -782,11 +782,6 @@ export class Engine {
 				gl.position.set(cx, cy, z);
 				gl.castShadow = false;
 				g.add(gl);
-				// Soft daylight from the opening; replaced by real sky light in photo mode.
-				const day = new THREE.RectAreaLight('#eef2fb', 2.2, W - 0.1, Hh - 0.1);
-				day.position.set(cx, cy, -0.02);
-				g.add(day);
-				this.windowLights.push(day);
 				if (o.t === 'window') {
 					box(g, W + 0.08, 0.03, 0.24, sillM, cx, o.v0 - 0.015, -0.06);
 					const rh = Math.min(0.5, o.v0 - 0.3);

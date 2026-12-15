@@ -523,6 +523,7 @@
 					</button>
 				{/each}
 			</div>
+			<h2>{t('designFile')}</h2>
 			<div class="grid2">
 				<button onclick={() => fileInput.click()}>{t('load')}</button>
 				<button onclick={() => (pasteOpen = !pasteOpen)} aria-expanded={pasteOpen}>
@@ -680,8 +681,7 @@
 	}
 	.chips {
 		display: flex;
-		background: color-mix(in srgb, var(--bg) 88%, transparent);
-		backdrop-filter: blur(8px);
+		background: var(--bg);
 		border: 1px solid var(--line);
 		border-radius: 999px;
 		padding: 3px;
@@ -709,8 +709,7 @@
 	}
 	.chip,
 	.badge {
-		background: color-mix(in srgb, var(--bg) 88%, transparent);
-		backdrop-filter: blur(8px);
+		background: var(--bg);
 		border: 1px solid var(--line);
 		display: inline-flex;
 		align-items: center;
