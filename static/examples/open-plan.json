@@ -1,0 +1,899 @@
+{
+  "$schema": "../schema/v1.json",
+  "version": 1,
+  "name": {
+    "en": "Open-plan L with island",
+    "pl": "Otwarta strefa L z wyspą"
+  },
+  "room": {
+    "height": 2.8,
+    "wallThickness": 0.18,
+    "outline": [
+      [
+        0,
+        0
+      ],
+      [
+        7.2,
+        0
+      ],
+      [
+        7.2,
+        3.4
+      ],
+      [
+        3.8,
+        3.4
+      ],
+      [
+        3.8,
+        6.2
+      ],
+      [
+        0,
+        6.2
+      ]
+    ],
+    "openings": [
+      {
+        "wall": 0,
+        "from": 1.0,
+        "to": 2.6,
+        "type": "window",
+        "sill": 0.9,
+        "top": 2.35
+      },
+      {
+        "wall": 0,
+        "from": 4.6,
+        "to": 5.9,
+        "type": "balcony-door",
+        "top": 2.35
+      },
+      {
+        "wall": 1,
+        "from": 1.0,
+        "to": 2.4,
+        "type": "window",
+        "sill": 0.9,
+        "top": 2.35
+      },
+      {
+        "wall": 2,
+        "from": 0.4,
+        "to": 1.3,
+        "type": "passage",
+        "top": 2.1
+      },
+      {
+        "wall": 4,
+        "from": 1.0,
+        "to": 2.4,
+        "type": "window",
+        "sill": 1.05,
+        "top": 2.35,
+        "radiator": false
+      }
+    ],
+    "balcony": {
+      "wall": 0,
+      "depth": 1.4
+    },
+    "labels": [
+      {
+        "text": {
+          "en": "kitchen",
+          "pl": "kuchnia"
+        },
+        "x": 2.4,
+        "y": 5.1
+      },
+      {
+        "text": {
+          "en": "dining",
+          "pl": "jadalnia"
+        },
+        "x": 1.9,
+        "y": 0.55
+      },
+      {
+        "text": {
+          "en": "living",
+          "pl": "salon"
+        },
+        "x": 5.9,
+        "y": 0.45
+      },
+      {
+        "text": {
+          "en": "hall",
+          "pl": "hol"
+        },
+        "x": 6.35,
+        "y": 3.05
+      }
+    ],
+    "materials": {
+      "floor": "floor",
+      "walls": "walls",
+      "frames": "frames"
+    }
+  },
+  "materials": {
+    "floor": {
+      "type": "wood",
+      "color": "#d8a670",
+      "color2": "#9a683b",
+      "plank": [
+        0.22,
+        1.8
+      ]
+    },
+    "walls": {
+      "type": "paint",
+      "color": "#ece5d9"
+    },
+    "frames": {
+      "type": "solid",
+      "color": "#3a3836",
+      "roughness": 0.45
+    },
+    "fronts": {
+      "type": "solid",
+      "color": "#b9ab99",
+      "roughness": 0.75
+    },
+    "worktop": {
+      "type": "solid",
+      "color": "#ece7df",
+      "roughness": 0.35
+    },
+    "splashback": {
+      "type": "solid",
+      "color": "#efe8dc",
+      "roughness": 0.3
+    },
+    "handles": {
+      "type": "metal",
+      "color": "#b8955a",
+      "roughness": 0.32,
+      "metalness": 0.85
+    },
+    "sofa": {
+      "type": "fabric",
+      "color": "#a8603f"
+    },
+    "walnut": {
+      "type": "wood",
+      "color": "#7a5238",
+      "color2": "#4a3022"
+    },
+    "rug": {
+      "type": "fabric",
+      "pattern": "knit",
+      "color": "#c6b092"
+    }
+  },
+  "kitchen": {
+    "materials": {
+      "fronts": "fronts",
+      "worktop": "worktop",
+      "splashback": "splashback",
+      "handles": "handles",
+      "tap": "steel"
+    },
+    "runs": [
+      {
+        "start": [
+          0,
+          6.2
+        ],
+        "along": [
+          1,
+          0
+        ],
+        "into": [
+          0,
+          -1
+        ],
+        "base": [
+          {
+            "w": 0.6,
+            "type": "tall",
+            "fronts": [
+              0.8,
+              0.85,
+              0.5
+            ]
+          },
+          {
+            "w": 0.6,
+            "type": "drawers",
+            "n": 3
+          },
+          {
+            "w": 0.9,
+            "type": "sink",
+            "doors": 2
+          },
+          {
+            "w": 0.6,
+            "type": "door"
+          },
+          {
+            "w": 0.6,
+            "type": "dishwasher"
+          }
+        ],
+        "upper": {
+          "offset": 2.8,
+          "modules": [
+            {
+              "w": 0.5
+            }
+          ]
+        }
+      },
+      {
+        "start": [
+          0,
+          6.2
+        ],
+        "along": [
+          0,
+          -1
+        ],
+        "into": [
+          1,
+          0
+        ],
+        "base": [
+          {
+            "w": 0.6,
+            "type": "gap"
+          },
+          {
+            "w": 0.6,
+            "type": "oven",
+            "hob": true
+          },
+          {
+            "w": 0.6,
+            "type": "drawers",
+            "n": 3
+          },
+          {
+            "w": 0.5,
+            "type": "door"
+          }
+        ],
+        "upper": {
+          "offset": 0.6,
+          "modules": [
+            {
+              "w": 0.6,
+              "type": "hood"
+            },
+            {
+              "w": 0.6
+            },
+            {
+              "w": 0.5
+            }
+          ]
+        }
+      },
+      {
+        "start": [
+          1.4,
+          4.0
+        ],
+        "along": [
+          1,
+          0
+        ],
+        "into": [
+          0,
+          1
+        ],
+        "splashback": false,
+        "base": [
+          {
+            "w": 0.6,
+            "type": "door"
+          },
+          {
+            "w": 0.6,
+            "type": "drawers",
+            "n": 3
+          },
+          {
+            "w": 0.6,
+            "type": "door"
+          }
+        ]
+      }
+    ]
+  },
+  "objects": [
+    {
+      "type": "chair",
+      "x": 1.9,
+      "y": 3.62,
+      "rot": 0,
+      "materials": {
+        "body": "#d9cdbb",
+        "legs": "walnut"
+      }
+    },
+    {
+      "type": "chair",
+      "x": 2.7,
+      "y": 3.62,
+      "rot": 0,
+      "materials": {
+        "body": "#d9cdbb",
+        "legs": "walnut"
+      }
+    },
+    {
+      "type": "table",
+      "x": 1.9,
+      "y": 1.75,
+      "w": 1.6,
+      "d": 0.9,
+      "materials": {
+        "top": "walnut"
+      }
+    },
+    {
+      "type": "chair",
+      "x": 1.5,
+      "y": 1.1,
+      "rot": 0,
+      "materials": {
+        "body": "#e4d9c9",
+        "legs": "walnut"
+      }
+    },
+    {
+      "type": "chair",
+      "x": 2.3,
+      "y": 1.1,
+      "rot": 0,
+      "materials": {
+        "body": "#e4d9c9",
+        "legs": "walnut"
+      }
+    },
+    {
+      "type": "chair",
+      "x": 1.5,
+      "y": 2.4,
+      "rot": 180,
+      "materials": {
+        "body": "#e4d9c9",
+        "legs": "walnut"
+      }
+    },
+    {
+      "type": "chair",
+      "x": 2.3,
+      "y": 2.4,
+      "rot": 180,
+      "materials": {
+        "body": "#e4d9c9",
+        "legs": "walnut"
+      }
+    },
+    {
+      "type": "pendant",
+      "style": "globes",
+      "x": 1.9,
+      "y": 1.75
+    },
+    {
+      "type": "vase",
+      "x": 1.7,
+      "y": 1.75,
+      "z": 0.75
+    },
+    {
+      "type": "bowl",
+      "x": 2.2,
+      "y": 1.75,
+      "z": 0.75
+    },
+    {
+      "type": "painting",
+      "x": 0,
+      "y": 1.75,
+      "rot": 90,
+      "z": 1.3,
+      "w": 1.0,
+      "h": 0.75
+    },
+    {
+      "type": "plant",
+      "x": 0.4,
+      "y": 0.45,
+      "h": 1.75
+    },
+    {
+      "type": "sofa",
+      "x": 4.45,
+      "y": 1.7,
+      "rot": 90,
+      "w": 2.2,
+      "d": 0.95,
+      "materials": {
+        "body": "sofa",
+        "cushions": [
+          "#e8e0d3",
+          "#6b4a37",
+          "#e8e0d3"
+        ],
+        "throw": "#b39b80"
+      }
+    },
+    {
+      "type": "rug",
+      "x": 5.45,
+      "y": 1.7,
+      "rot": 90,
+      "w": 2.4,
+      "d": 1.7,
+      "materials": {
+        "body": "rug"
+      }
+    },
+    {
+      "type": "coffeeTable",
+      "x": 5.45,
+      "y": 1.7,
+      "rot": 90,
+      "w": 1.1,
+      "d": 0.6,
+      "materials": {
+        "top": "walnut"
+      }
+    },
+    {
+      "type": "armchair",
+      "x": 6.55,
+      "y": 0.75,
+      "rot": 300,
+      "materials": {
+        "body": {
+          "type": "fabric",
+          "color": "#e8e0d3"
+        }
+      }
+    },
+    {
+      "type": "lowCabinet",
+      "x": 6.99,
+      "y": 2.85,
+      "rot": 270,
+      "w": 0.9,
+      "d": 0.42,
+      "h": 0.75,
+      "materials": {
+        "body": "walnut"
+      }
+    },
+    {
+      "type": "floorLamp",
+      "x": 4.1,
+      "y": 0.4
+    },
+    {
+      "type": "sideTable",
+      "x": 4.25,
+      "y": 3.05,
+      "r": 0.22,
+      "materials": {
+        "body": "walnut"
+      }
+    },
+    {
+      "type": "trackLight",
+      "x": 1.6,
+      "y": 5.1,
+      "w": 1.4,
+      "spots": 3
+    },
+    {
+      "type": "herbPot",
+      "x": 2.95,
+      "y": 5.85,
+      "z": 0.9
+    },
+    {
+      "type": "bottles",
+      "x": 0.3,
+      "y": 4.3,
+      "z": 0.9
+    }
+  ],
+  "views": [
+    {
+      "name": {
+        "en": "Kitchen",
+        "pl": "Kuchnia"
+      },
+      "eye": [
+        3.45,
+        2.3,
+        1.55
+      ],
+      "look": [
+        0.8,
+        5.6,
+        1.1
+      ],
+      "fov": 64
+    },
+    {
+      "name": {
+        "en": "Living",
+        "pl": "Salon"
+      },
+      "eye": [
+        0.9,
+        0.5,
+        1.55
+      ],
+      "look": [
+        6.6,
+        2.4,
+        1.1
+      ]
+    },
+    {
+      "name": {
+        "en": "From the hall",
+        "pl": "Z holu"
+      },
+      "eye": [
+        6.35,
+        3.2,
+        1.6
+      ],
+      "look": [
+        1.0,
+        2.0,
+        1.1
+      ]
+    }
+  ],
+  "options": [
+    {
+      "id": "fronts",
+      "label": {
+        "en": "Kitchen fronts",
+        "pl": "Fronty kuchni"
+      },
+      "material": "fronts",
+      "custom": true,
+      "choices": [
+        {
+          "label": {
+            "en": "Taupe",
+            "pl": "Taupe"
+          },
+          "set": {
+            "type": "solid",
+            "color": "#b9ab99",
+            "roughness": 0.75
+          }
+        },
+        {
+          "label": {
+            "en": "White matte",
+            "pl": "Biały mat"
+          },
+          "set": {
+            "type": "solid",
+            "color": "#f0eee9",
+            "roughness": 0.75
+          }
+        },
+        {
+          "label": {
+            "en": "Graphite",
+            "pl": "Grafit"
+          },
+          "set": {
+            "type": "solid",
+            "color": "#4a4c4f",
+            "roughness": 0.75
+          }
+        },
+        {
+          "label": {
+            "en": "Walnut",
+            "pl": "Orzech"
+          },
+          "set": {
+            "type": "wood",
+            "color": "#8a6448",
+            "color2": "#56392a",
+            "roughness": 0.55
+          }
+        }
+      ]
+    },
+    {
+      "id": "worktop",
+      "label": {
+        "en": "Worktop",
+        "pl": "Blat"
+      },
+      "material": "worktop",
+      "custom": true,
+      "choices": [
+        {
+          "label": {
+            "en": "Cream",
+            "pl": "Kremowy"
+          },
+          "set": {
+            "type": "solid",
+            "color": "#ece7df",
+            "roughness": 0.35
+          }
+        },
+        {
+          "label": {
+            "en": "Concrete",
+            "pl": "Beton"
+          },
+          "set": {
+            "type": "solid",
+            "color": "#a8a59f",
+            "roughness": 0.6
+          }
+        },
+        {
+          "label": {
+            "en": "Black",
+            "pl": "Czarny"
+          },
+          "set": {
+            "type": "solid",
+            "color": "#2b2a29",
+            "roughness": 0.35
+          }
+        },
+        {
+          "label": {
+            "en": "Oak",
+            "pl": "Dąb"
+          },
+          "set": {
+            "type": "wood",
+            "color": "#cfa77a"
+          }
+        }
+      ]
+    },
+    {
+      "id": "handles",
+      "label": {
+        "en": "Handles",
+        "pl": "Uchwyty"
+      },
+      "material": "handles",
+      "choices": [
+        {
+          "label": {
+            "en": "Brass",
+            "pl": "Mosiądz"
+          },
+          "set": {
+            "type": "metal",
+            "color": "#b8955a",
+            "roughness": 0.32,
+            "metalness": 0.85,
+            "hidden": false
+          }
+        },
+        {
+          "label": {
+            "en": "Black",
+            "pl": "Czarne"
+          },
+          "set": {
+            "type": "metal",
+            "color": "#1d1d1d",
+            "roughness": 0.5,
+            "metalness": 0.3,
+            "hidden": false
+          }
+        },
+        {
+          "label": {
+            "en": "Handleless",
+            "pl": "Bez uchwytów"
+          },
+          "set": {
+            "hidden": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "walls",
+      "label": {
+        "en": "Walls",
+        "pl": "Ściany"
+      },
+      "material": "walls",
+      "custom": true,
+      "choices": [
+        {
+          "label": {
+            "en": "Off-white",
+            "pl": "Złamana biel"
+          },
+          "set": {
+            "type": "paint",
+            "color": "#ece5d9"
+          }
+        },
+        {
+          "label": {
+            "en": "Sand",
+            "pl": "Piaskowy"
+          },
+          "set": {
+            "type": "paint",
+            "color": "#e6d6bf"
+          }
+        },
+        {
+          "label": {
+            "en": "Sage",
+            "pl": "Szałwia"
+          },
+          "set": {
+            "type": "paint",
+            "color": "#cfd5c4"
+          }
+        },
+        {
+          "label": {
+            "en": "Warm white",
+            "pl": "Ciepła biel"
+          },
+          "set": {
+            "type": "paint",
+            "color": "#f3f2ee"
+          }
+        }
+      ]
+    },
+    {
+      "id": "floor",
+      "label": {
+        "en": "Floor",
+        "pl": "Podłoga"
+      },
+      "material": "floor",
+      "choices": [
+        {
+          "label": {
+            "en": "Honey oak",
+            "pl": "Miodowy dąb"
+          },
+          "set": {
+            "type": "wood",
+            "color": "#d8a670",
+            "color2": "#9a683b",
+            "plank": [
+              0.22,
+              1.8
+            ]
+          }
+        },
+        {
+          "label": {
+            "en": "Natural oak",
+            "pl": "Naturalny dąb"
+          },
+          "set": {
+            "type": "wood",
+            "color": "#d6b288",
+            "color2": "#a8805c",
+            "plank": [
+              0.22,
+              1.8
+            ]
+          }
+        },
+        {
+          "label": {
+            "en": "Light oak",
+            "pl": "Jasny dąb"
+          },
+          "set": {
+            "type": "wood",
+            "color": "#e6d0ae",
+            "color2": "#c2a47f",
+            "plank": [
+              0.22,
+              1.8
+            ]
+          }
+        },
+        {
+          "label": {
+            "en": "Grey oak",
+            "pl": "Szary dąb"
+          },
+          "set": {
+            "type": "wood",
+            "color": "#cdc5b9",
+            "color2": "#958b7f",
+            "plank": [
+              0.22,
+              1.8
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "sofa",
+      "label": {
+        "en": "Sofa",
+        "pl": "Sofa"
+      },
+      "material": "sofa",
+      "custom": true,
+      "choices": [
+        {
+          "label": {
+            "en": "Terracotta",
+            "pl": "Terakota"
+          },
+          "set": {
+            "type": "fabric",
+            "color": "#a8603f"
+          }
+        },
+        {
+          "label": {
+            "en": "Cream",
+            "pl": "Kremowa"
+          },
+          "set": {
+            "type": "fabric",
+            "color": "#e8e0d3"
+          }
+        },
+        {
+          "label": {
+            "en": "Charcoal",
+            "pl": "Grafitowa"
+          },
+          "set": {
+            "type": "fabric",
+            "color": "#4d4c4a"
+          }
+        },
+        {
+          "label": {
+            "en": "Navy",
+            "pl": "Granatowa"
+          },
+          "set": {
+            "type": "fabric",
+            "color": "#2f3a52"
+          }
+        }
+      ]
+    }
+  ]
+}

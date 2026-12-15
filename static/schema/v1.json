@@ -1,0 +1,267 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kaliszs.github.io/roomframe/schema/v1.json",
+  "title": "Roomframe design",
+  "description": "A room, its kitchen, furniture, materials, camera views and configurable options. Units are metres; the plan uses x to the right and y up, as on a drawing.",
+  "type": "object",
+  "required": ["room"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "const": 1 },
+    "name": { "$ref": "#/$defs/text" },
+    "room": { "$ref": "#/$defs/room" },
+    "materials": {
+      "description": "Material library: id → definition. Options and parts refer to these ids.",
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/material" }
+    },
+    "kitchen": { "$ref": "#/$defs/kitchen" },
+    "objects": { "type": "array", "items": { "$ref": "#/$defs/object" } },
+    "views": { "type": "array", "items": { "$ref": "#/$defs/view" } },
+    "options": { "type": "array", "items": { "$ref": "#/$defs/option" } }
+  },
+  "$defs": {
+    "text": {
+      "description": "A string, or a map of language code to string.",
+      "anyOf": [{ "type": "string" }, { "type": "object", "additionalProperties": { "type": "string" } }]
+    },
+    "vec2": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+    "point": {
+      "description": "[x, y] or [x, y, height].",
+      "type": "array",
+      "items": { "type": "number" },
+      "minItems": 2,
+      "maxItems": 3
+    },
+    "color": { "type": "string", "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$" },
+    "material": {
+      "type": "object",
+      "properties": {
+        "type": { "enum": ["solid", "paint", "wood", "fabric", "metal", "glass", "emissive", "image", "art"] },
+        "color": { "$ref": "#/$defs/color" },
+        "color2": { "$ref": "#/$defs/color", "description": "Dark tone of wood grain." },
+        "roughness": { "type": "number", "minimum": 0, "maximum": 1 },
+        "metalness": { "type": "number", "minimum": 0, "maximum": 1 },
+        "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
+        "plank": { "$ref": "#/$defs/vec2", "description": "Wood floors: plank width and length in metres." },
+        "pattern": { "enum": ["plain", "knit", "squares"] },
+        "src": { "type": "string", "description": "Image texture URL or data URI." },
+        "emissive": { "$ref": "#/$defs/color" },
+        "intensity": { "type": "number" },
+        "hidden": { "type": "boolean", "description": "Hide all parts using this material." },
+        "label": { "$ref": "#/$defs/text" }
+      }
+    },
+    "materialRef": {
+      "description": "A material id, a #rrggbb colour, or an inline material.",
+      "anyOf": [{ "type": "string" }, { "$ref": "#/$defs/material" }]
+    },
+    "room": {
+      "type": "object",
+      "required": ["height", "outline"],
+      "properties": {
+        "height": { "type": "number", "exclusiveMinimum": 0 },
+        "wallThickness": { "type": "number", "exclusiveMinimum": 0, "default": 0.14 },
+        "outline": {
+          "description": "Inner outline, counter-clockwise seen from above. Wall i runs from outline[i] to outline[i+1].",
+          "type": "array",
+          "minItems": 3,
+          "items": { "$ref": "#/$defs/vec2" }
+        },
+        "openings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["wall", "from", "to", "type"],
+            "properties": {
+              "wall": { "type": "integer", "minimum": 0 },
+              "from": { "type": "number" },
+              "to": { "type": "number" },
+              "type": { "enum": ["window", "balcony-door", "door", "passage"] },
+              "sill": { "type": "number" },
+              "top": { "type": "number" },
+              "radiator": { "type": "boolean", "default": true }
+            }
+          }
+        },
+        "partitions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["x0", "x1", "y0", "y1"],
+            "properties": {
+              "x0": { "type": "number" },
+              "x1": { "type": "number" },
+              "y0": { "type": "number" },
+              "y1": { "type": "number" },
+              "height": { "type": "number" }
+            }
+          }
+        },
+        "balcony": {
+          "type": "object",
+          "required": ["wall"],
+          "properties": { "wall": { "type": "integer" }, "depth": { "type": "number" } }
+        },
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["text", "x", "y"],
+            "properties": { "text": { "$ref": "#/$defs/text" }, "x": { "type": "number" }, "y": { "type": "number" } }
+          }
+        },
+        "wallLabels": { "type": "object", "additionalProperties": { "$ref": "#/$defs/text" } },
+        "materials": {
+          "type": "object",
+          "properties": {
+            "floor": { "$ref": "#/$defs/materialRef" },
+            "walls": { "$ref": "#/$defs/materialRef" },
+            "ceiling": { "$ref": "#/$defs/materialRef" },
+            "frames": { "$ref": "#/$defs/materialRef" },
+            "trim": { "$ref": "#/$defs/materialRef" }
+          }
+        }
+      }
+    },
+    "kitchen": {
+      "type": "object",
+      "required": ["runs"],
+      "properties": {
+        "height": { "type": "number", "default": 0.9 },
+        "depth": { "type": "number", "default": 0.6 },
+        "plinth": { "type": "number", "default": 0.1 },
+        "tallHeight": { "type": "number", "default": 2.25 },
+        "upperBottom": { "type": "number", "default": 1.45 },
+        "upperTop": { "type": "number", "default": 2.25 },
+        "upperDepth": { "type": "number", "default": 0.35 },
+        "led": { "type": "boolean", "default": true },
+        "materials": {
+          "type": "object",
+          "properties": {
+            "fronts": { "$ref": "#/$defs/materialRef" },
+            "carcass": { "$ref": "#/$defs/materialRef" },
+            "plinth": { "$ref": "#/$defs/materialRef" },
+            "worktop": { "$ref": "#/$defs/materialRef" },
+            "splashback": { "$ref": "#/$defs/materialRef" },
+            "handles": { "$ref": "#/$defs/materialRef" },
+            "tap": { "$ref": "#/$defs/materialRef" }
+          }
+        },
+        "runs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["start", "along", "into"],
+            "properties": {
+              "start": { "$ref": "#/$defs/vec2" },
+              "along": { "$ref": "#/$defs/vec2", "description": "Unit vector along the wall." },
+              "into": { "$ref": "#/$defs/vec2", "description": "Unit vector from the wall into the room." },
+              "splashback": { "type": "boolean", "default": true },
+              "base": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["w"],
+                  "properties": {
+                    "w": { "type": "number" },
+                    "type": { "enum": ["door", "drawers", "oven", "sink", "dishwasher", "blind", "gap", "tall"] },
+                    "doors": { "type": "integer" },
+                    "n": { "type": "integer" },
+                    "heights": { "type": "array", "items": { "type": "number" } },
+                    "fronts": { "type": "array", "items": { "type": "number" } },
+                    "hob": { "type": "boolean" },
+                    "sink": { "type": "boolean" }
+                  }
+                }
+              },
+              "upper": {
+                "type": "object",
+                "properties": {
+                  "offset": { "type": "number" },
+                  "modules": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": ["w"],
+                      "properties": { "w": { "type": "number" }, "type": { "enum": ["door", "hood", "gap"] } }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "object": {
+      "type": "object",
+      "required": ["type", "x", "y"],
+      "properties": {
+        "type": {
+          "enum": [
+            "sofa", "armchair", "sideTable", "coffeeTable", "table", "chair", "rug", "vase", "bowl", "plant",
+            "painting", "pendant", "floorLamp", "displayCabinet", "wardrobe", "lowCabinet", "bed", "trackLight",
+            "cuttingBoard", "herbPot", "bottles", "box", "model"
+          ]
+        },
+        "name": { "type": "string" },
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "z": { "type": "number", "description": "Height of the base above the floor." },
+        "rot": { "type": "number", "description": "Direction the front faces in degrees: 0 = +y, 90 = +x, 180 = −y, 270 = −x." },
+        "w": { "type": "number" },
+        "d": { "type": "number" },
+        "h": { "type": "number" },
+        "r": { "type": "number" },
+        "style": { "type": "string", "description": "sofa: leather; table: round; pendant: globes, dome, spiral." },
+        "drop": { "type": "number", "description": "Pendant: distance from ceiling to the lamp." },
+        "spots": { "type": "integer" },
+        "sprigs": { "type": "boolean" },
+        "materials": {
+          "type": "object",
+          "additionalProperties": {
+            "anyOf": [{ "$ref": "#/$defs/materialRef" }, { "type": "array", "items": { "$ref": "#/$defs/materialRef" } }]
+          }
+        },
+        "src": { "type": "string", "description": "model: URL or data URI of a .glb file." },
+        "scale": { "type": "number" }
+      }
+    },
+    "view": {
+      "type": "object",
+      "required": ["name", "eye", "look"],
+      "properties": {
+        "name": { "$ref": "#/$defs/text" },
+        "eye": { "$ref": "#/$defs/point" },
+        "look": { "$ref": "#/$defs/point" },
+        "fov": { "type": "number" }
+      }
+    },
+    "option": {
+      "type": "object",
+      "required": ["id", "label", "material", "choices"],
+      "properties": {
+        "id": { "type": "string" },
+        "label": { "$ref": "#/$defs/text" },
+        "material": {
+          "description": "Material id(s) in the library that the choices change.",
+          "anyOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }]
+        },
+        "custom": { "type": "boolean", "description": "Offer a colour picker." },
+        "choices": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["label", "set"],
+            "properties": {
+              "label": { "$ref": "#/$defs/text" },
+              "set": { "$ref": "#/$defs/material" },
+              "swatch": { "$ref": "#/$defs/color" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

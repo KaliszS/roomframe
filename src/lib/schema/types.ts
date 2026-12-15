@@ -1,0 +1,202 @@
+/** A plain string, or a map of language code to string, e.g. `{ "en": "Kitchen", "pl": "Kuchnia" }`. */
+export type Text = string | Record<string, string>;
+
+export type Vec2 = [number, number];
+/** `[x, y]` on the plan, optionally followed by the height above the floor. */
+export type Point = [number, number] | [number, number, number];
+
+export type MaterialType =
+	'solid' | 'paint' | 'wood' | 'fabric' | 'metal' | 'glass' | 'emissive' | 'image' | 'art';
+
+export interface MaterialDef {
+	type?: MaterialType;
+	/** Base colour as `#rrggbb`. For wood this is the light tone. */
+	color?: string;
+	/** Second colour: the dark tone of wood grain. */
+	color2?: string;
+	roughness?: number;
+	metalness?: number;
+	opacity?: number;
+	/** Wood only: plank width and length in metres. Use it for floors. */
+	plank?: Vec2;
+	/** Fabric only: `knit` draws a woven pattern (rugs). */
+	pattern?: 'plain' | 'knit' | 'squares';
+	/** Image texture URL (relative, absolute with CORS, or a data URI). */
+	src?: string;
+	/** Emissive colour and strength (lamps, LED strips). */
+	emissive?: string;
+	intensity?: number;
+	/** Hide every part that uses this material (e.g. "no handles"). */
+	hidden?: boolean;
+	/** Human-readable name, shown nowhere but handy in files. */
+	label?: Text;
+}
+
+/** A material id from `materials` or the built-ins, a `#rrggbb` colour, or an inline definition. */
+export type MaterialRef = string | MaterialDef;
+
+export type OpeningType = 'window' | 'balcony-door' | 'door' | 'passage';
+
+export interface Opening {
+	/** Index of the wall: wall `i` runs from `outline[i]` to `outline[i + 1]`. */
+	wall: number;
+	/** Distance along the wall where the opening starts and ends, in metres. */
+	from: number;
+	to: number;
+	type: OpeningType;
+	/** Height of the window sill (windows only). */
+	sill?: number;
+	/** Height of the top of the opening. */
+	top?: number;
+	/** Draw a radiator under a window (default `true`). */
+	radiator?: boolean;
+}
+
+export interface Partition {
+	x0: number;
+	x1: number;
+	y0: number;
+	y1: number;
+	height?: number;
+}
+
+export interface Room {
+	height: number;
+	wallThickness?: number;
+	/** Inner outline of the room in metres, counter-clockwise, as seen from above. */
+	outline: Vec2[];
+	openings?: Opening[];
+	partitions?: Partition[];
+	balcony?: { wall: number; depth?: number };
+	labels?: { text: Text; x: number; y: number }[];
+	/** Override the dimension label of a wall, keyed by wall index. */
+	wallLabels?: Record<string, Text>;
+	materials?: {
+		floor?: MaterialRef;
+		walls?: MaterialRef;
+		ceiling?: MaterialRef;
+		frames?: MaterialRef;
+		trim?: MaterialRef;
+	};
+}
+
+export type BaseModuleType =
+	'door' | 'drawers' | 'oven' | 'sink' | 'dishwasher' | 'blind' | 'gap' | 'tall';
+
+export interface BaseModule {
+	w: number;
+	type?: BaseModuleType;
+	/** Number of doors (door, sink). */
+	doors?: number;
+	/** Number of drawers (drawers). */
+	n?: number;
+	/** Drawer front heights from the bottom; the last drawer takes the rest. */
+	heights?: number[];
+	/** Front heights of a tall unit from the bottom. */
+	fronts?: number[];
+	/** Put a hob on the worktop above this module. */
+	hob?: boolean;
+	/** Put a sink in the worktop above this module. */
+	sink?: boolean;
+}
+
+export interface UpperModule {
+	w: number;
+	type?: 'door' | 'hood' | 'gap';
+}
+
+export interface KitchenRun {
+	/** Point on the wall where the run starts. */
+	start: Vec2;
+	/** Unit vector along the wall, e.g. `[1, 0]`. */
+	along: Vec2;
+	/** Unit vector from the wall into the room, e.g. `[0, -1]`. */
+	into: Vec2;
+	base?: BaseModule[];
+	upper?: { offset?: number; modules: UpperModule[] };
+	/** Draw a splashback on the wall behind the base units (default `true`). */
+	splashback?: boolean;
+}
+
+export interface Kitchen {
+	height?: number;
+	depth?: number;
+	plinth?: number;
+	tallHeight?: number;
+	upperBottom?: number;
+	upperTop?: number;
+	upperDepth?: number;
+	led?: boolean;
+	materials?: {
+		fronts?: MaterialRef;
+		/** Defaults to a darker shade of the fronts. */
+		carcass?: MaterialRef;
+		plinth?: MaterialRef;
+		worktop?: MaterialRef;
+		splashback?: MaterialRef;
+		handles?: MaterialRef;
+		tap?: MaterialRef;
+	};
+	runs: KitchenRun[];
+}
+
+export interface DesignObject {
+	type: string;
+	/** Optional name, shown in the models list. */
+	name?: string;
+	x: number;
+	y: number;
+	/** Height of the object's base above the floor. */
+	z?: number;
+	/** Direction the front faces, in degrees: 0 = +y, 90 = +x, 180 = −y, 270 = −x. */
+	rot?: number;
+	w?: number;
+	d?: number;
+	h?: number;
+	r?: number;
+	style?: string;
+	/** Material per part, e.g. `{ "body": "fabric", "legs": "#4b3022" }`. */
+	materials?: Record<string, MaterialRef | MaterialRef[]>;
+	/** Models only: URL or data URI of a .glb/.gltf file. */
+	src?: string;
+	/** Models only: uniform scale when w/d/h are not given. */
+	scale?: number;
+	[key: string]: unknown;
+}
+
+export interface View {
+	name: Text;
+	eye: Point;
+	look: Point;
+	fov?: number;
+}
+
+export interface OptionChoice {
+	label: Text;
+	/** Properties merged into the target material(s). */
+	set: MaterialDef;
+	/** Swatch colour; defaults to `set.color`. */
+	swatch?: string;
+}
+
+export interface DesignOption {
+	id: string;
+	label: Text;
+	/** Material id(s) from `materials` that the choices change. */
+	material: string | string[];
+	choices: OptionChoice[];
+	/** Offer a colour picker in addition to the choices. */
+	custom?: boolean;
+}
+
+export interface Design {
+	$schema?: string;
+	version: 1;
+	name: Text;
+	room: Room;
+	materials?: Record<string, MaterialDef>;
+	kitchen?: Kitchen;
+	objects?: DesignObject[];
+	views?: View[];
+	options?: DesignOption[];
+}
