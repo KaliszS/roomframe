@@ -37,25 +37,6 @@
 	let showDims = $state(true);
 	let cutaway = $state(true);
 	let quality = $state(true);
-	let photo = $state(false);
-	let photoSamples = $state(-1);
-
-	async function togglePhoto() {
-		if (!engine) return;
-		photo = !photo;
-		photoSamples = -1;
-		await engine.setPhoto(photo);
-	}
-
-	async function savePhoto() {
-		const blob = await engine?.savePhoto();
-		if (!blob) return;
-		const a = document.createElement('a');
-		a.href = URL.createObjectURL(blob);
-		a.download = 'roomframe-photo.png';
-		a.click();
-		setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-	}
 	let showCodes = $state(false);
 	const TABS = ['options', 'design', 'models'] as const;
 	let tab = $state<(typeof TABS)[number]>('options');
@@ -311,17 +292,7 @@
 		try {
 			engine = new Engine(stage, {
 				onWarning: (m) => (status = m),
-				onViewChange: (id) => (current = id),
-				onPhoto: (n) => {
-					if (n === -2) {
-						// The GPU gave up (context lost): leave photo mode and tell the user.
-						photo = false;
-						photoSamples = -1;
-						status = t('photoFailed');
-						return;
-					}
-					if (n !== photoSamples) photoSamples = n;
-				}
+				onViewChange: (id) => (current = id)
 			});
 		} catch {
 			failed = true;
@@ -404,29 +375,6 @@
 						HQ
 					</button>
 				</div>
-			</div>
-			<div class="bar bottom">
-				{#if photo}
-					<span class="badge" aria-live="polite">
-						{photoSamples < 0
-							? t('photoPreparing')
-							: photoSamples >= 1000
-								? t('photoDone')
-								: `${t('photoRendering')} ${Math.round((photoSamples / 1000) * 100)}%`}
-					</span>
-					<button class="chip" onclick={savePhoto} disabled={photoSamples < 0}>
-						{t('photoSave')}
-					</button>
-				{/if}
-				<button
-					class="chip strong"
-					class:on={photo}
-					aria-pressed={photo}
-					onclick={togglePhoto}
-					title={t('photoHint')}
-				>
-					{photo ? t('photoExit') : t('photo')}
-				</button>
 			</div>
 		{/if}
 		{#if failed}
@@ -685,12 +633,6 @@
 		justify-content: space-between;
 		align-items: start;
 	}
-	.bar.bottom {
-		bottom: 10px;
-		justify-content: flex-end;
-		align-items: center;
-		flex-wrap: wrap;
-	}
 	.chips {
 		display: flex;
 		background: var(--bg);
@@ -702,9 +644,7 @@
 		overflow-x: auto;
 		scrollbar-width: none;
 	}
-	.chips button,
-	.chip,
-	.badge {
+	.chips button {
 		min-height: 34px;
 		padding: 0 12px;
 		border: 0;
@@ -718,27 +658,6 @@
 		background: var(--ink);
 		color: var(--bg);
 		font-weight: 600;
-	}
-	.chip,
-	.badge {
-		background: var(--bg);
-		border: 1px solid var(--line);
-		display: inline-flex;
-		align-items: center;
-	}
-	.badge {
-		color: var(--mut);
-		font-variant-numeric: tabular-nums;
-	}
-	.chip.strong {
-		font-weight: 700;
-		min-height: 40px;
-		padding: 0 16px;
-	}
-	.chip.on {
-		background: var(--accent);
-		border-color: #111;
-		color: #111;
 	}
 	.overlay {
 		position: absolute;

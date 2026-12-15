@@ -47,12 +47,7 @@ interface Wall {
 export interface EngineOptions {
 	onWarning?: (msg: string) => void;
 	onViewChange?: (id: string) => void;
-	/** Photo mode progress: samples so far, or -1 while the scene is being prepared. */
-	onPhoto?: (samples: number) => void;
 }
-
-/** Samples after which photo mode stops refining (the image no longer changes visibly). */
-const PHOTO_SAMPLES = 1000;
 
 const reducedMotion = () =>
 	typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -108,20 +103,13 @@ export class Engine {
 	private lastMove = 0;
 	private hqPending = false;
 	private warm: THREE.Material[] = [];
+	private studioEnv!: THREE.Texture;
+	private roomEnv?: THREE.WebGLRenderTarget;
+	private envTimer = 0;
 	private hemi = new THREE.HemisphereLight('#ffffff', '#cdbfab', 0.55);
 	private ground!: THREE.Mesh;
 	private caster?: THREE.Mesh;
-	private windowLights: THREE.RectAreaLight[] = [];
 	private small: boolean;
-	// photo mode (path tracing)
-	private pt?: import('three-gpu-pathtracer').WebGLPathTracer;
-	private photo = false;
-	private photoReady = false;
-	private photoBuild = 0;
-	private photoSky?: THREE.Texture;
-	private photoSaved?: { env: THREE.Texture | null; envI: number; exp: number };
-	private photoShot?: (b: Blob | null) => void;
-	private lastCam = new THREE.Matrix4();
 
 	constructor(
 		private el: HTMLElement,
@@ -137,7 +125,8 @@ export class Engine {
 		this.renderer.toneMappingExposure = 1.0;
 		RectAreaLightUniformsLib.init();
 		const pmrem = new THREE.PMREMGenerator(this.renderer);
-		this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+		this.studioEnv = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+		this.scene.environment = this.studioEnv;
 		this.scene.environmentIntensity = 0.55;
 		pmrem.dispose();
 		el.appendChild(this.renderer.domElement);
@@ -195,12 +184,7 @@ export class Engine {
 
 		this.renderer.domElement.addEventListener('dblclick', this.onDoubleClick);
 		this.ro = new ResizeObserver(() => this.resize());
-		this.renderer.domElement.addEventListener('webglcontextlost', (e) => {
-			e.preventDefault();
-			this.photo = false;
-			this.photoReady = false;
-			this.opts.onPhoto?.(-2);
-		});
+
 		this.ro.observe(el);
 		this.resize();
 		this.renderer.setAnimationLoop(() => this.frame());
@@ -242,7 +226,7 @@ export class Engine {
 		const mode = this.viewsMap[this.mode] ? this.mode : 'orbit';
 		this.setView(mode, true);
 		this.invalidate(true);
-		if (this.photo) this.refreshPhoto();
+		this.captureRoom();
 	}
 
 	/** Requests a new frame; `shadows` also recomputes the shadow map. */
@@ -324,182 +308,9 @@ export class Engine {
 	setMaterial(id: string, patch: MaterialDef) {
 		this.lib.set(id, patch);
 		this.invalidate(true);
-		if (this.photo) this.refreshPhoto();
-	}
-
-	// ---------- photo mode ----------
-
-	/** Photo mode: a physically based path-traced still that refines while the camera rests. */
-	get photoMode() {
-		return this.photo;
-	}
-
-	async setPhoto(on: boolean) {
-		if (on === this.photo) return;
-		this.photo = on;
-		if (!on) {
-			this.photoReady = false;
-			this.photoScene(false);
-			this.invalidate(true);
-			return;
-		}
-		this.opts.onPhoto?.(-1);
-		const { WebGLPathTracer, GradientEquirectTexture, DenoiseMaterial } =
-			await import('three-gpu-pathtracer');
-		const { FullScreenQuad } = await import('three/addons/postprocessing/Pass.js');
-		if (!this.photo) return;
-		if (!this.pt) {
-			const pt = (this.pt = new WebGLPathTracer(this.renderer));
-			// Keep every GPU call short: a long one freezes the browser or loses the context.
-			// The image is rendered in small tiles, at reduced resolution, with few bounces.
-			const n = this.small ? 5 : 4;
-			pt.tiles.set(n, n);
-			pt.renderScale = this.small ? 0.4 : 0.6;
-			pt.bounces = 4;
-			pt.transmissiveBounces = 2;
-			pt.minSamples = 1;
-			pt.renderDelay = 0;
-			pt.fadeDuration = 250;
-			pt.dynamicLowRes = false;
-			pt.textureSize.set(this.small ? 512 : 1024, this.small ? 512 : 1024);
-			pt.filterGlossyFactor = 1;
-			// Edge-aware smoothing of the remaining grain, eased off as samples add up.
-			const denoise = new FullScreenQuad(
-				new DenoiseMaterial({
-					blending: THREE.CustomBlending,
-					premultipliedAlpha: this.renderer.getContextAttributes().premultipliedAlpha
-				})
-			);
-			pt.renderToCanvasCallback = (target, renderer, quad) => {
-				const m = denoise.material as InstanceType<typeof DenoiseMaterial>;
-				m.map = target.texture;
-				m.opacity = quad.material.opacity;
-				const k = Math.min(1, pt.samples / 500);
-				m.sigma = 6 - 4 * k;
-				m.threshold = 0.12 - 0.09 * k;
-				const ac = renderer.autoClear;
-				renderer.autoClear = false;
-				denoise.render(renderer);
-				renderer.autoClear = ac;
-			};
-			const sky = new GradientEquirectTexture(64);
-			sky.topColor.set('#cddcf2');
-			sky.bottomColor.set('#b3a998');
-			sky.exponent = 1.5;
-			sky.update();
-			this.photoSky = sky;
-		}
-		await this.refreshPhoto();
-	}
-
-	/** Returns the current photo as a PNG. */
-	savePhoto(): Promise<Blob | null> {
-		return new Promise((res) => {
-			this.photoShot = res;
-			this.dirty = true;
-		});
-	}
-
-	private photoScene(on: boolean) {
-		const cm = this.ceiling?.material as THREE.MeshStandardMaterial | undefined;
-		if (on) {
-			this.photoSaved ??= {
-				env: this.scene.environment,
-				envI: this.scene.environmentIntensity,
-				exp: this.renderer.toneMappingExposure
-			};
-			this.scene.environment = this.photoSky!;
-			this.scene.environmentIntensity = 1.6;
-			this.renderer.toneMappingExposure = this.inside ? 1.25 : 1.1;
-			if (cm) cm.emissiveIntensity = 0;
-			for (const l of this.windowLights) {
-				l.visible = true;
-				l.intensity = 7;
-			}
-			this.hemi.visible = false;
-			this.ground.visible = false;
-			this.labelsRenderer.domElement.style.visibility = 'hidden';
-			// A real ceiling for bounce light inside; none from above, so the camera sees in.
-			if (this.caster) this.caster.visible = this.inside;
-		} else if (this.photoSaved) {
-			this.scene.environment = this.photoSaved.env;
-			this.scene.environmentIntensity = this.photoSaved.envI;
-			this.renderer.toneMappingExposure = this.photoSaved.exp;
-			this.photoSaved = undefined;
-			if (cm) cm.emissiveIntensity = 0.45;
-			for (const l of this.windowLights) {
-				l.visible = false;
-				l.intensity = 0;
-			}
-			this.hemi.visible = true;
-			this.ground.visible = true;
-			this.labelsRenderer.domElement.style.visibility = '';
-			if (this.caster) this.caster.visible = true;
-		}
-	}
-
-	/** Rebuilds the path tracer's copy of the scene (after a view, material or object change). */
-	private async refreshPhoto() {
-		if (!this.photo || !this.pt) return;
-		const id = ++this.photoBuild;
-		this.photoReady = false;
-		this.opts.onPhoto?.(-1);
-		this.snapFades();
-		this.photoScene(true);
-		// Let the "preparing" badge paint before the (blocking) scene build.
-		await new Promise((r) => setTimeout(r, 30));
-		if (id !== this.photoBuild || !this.photo) return;
-		this.pt.setScene(this.scene, this.camera);
-		if (id !== this.photoBuild || !this.photo) return;
-		this.pt.updateEnvironment();
-		this.photoReady = true;
-		this.dirty = true;
-	}
-
-	/** Sets wall fading straight to its final state (photo mode does not animate it). */
-	private snapFades() {
-		const cut = this.cutaway && !this.viewsMap[this.mode]?.interior;
-		for (const w of this.walls) {
-			const d = this.tmp.copy(this.camera.position).sub(w.mid).dot(w.normal);
-			w.fade = cut && d > 0.2 ? 1 : 0;
-			this.fade(w.mats, w.fade);
-		}
-		for (const c of this.corners)
-			this.fade([c.mat], Math.max(this.walls[c.a].fade, this.walls[c.b].fade));
-	}
-
-	private photoFrame(now: number) {
-		const pt = this.pt;
-		if (!pt || !this.photoReady) {
-			this.renderer.render(this.scene, this.camera);
-			return;
-		}
-		this.camera.updateMatrixWorld();
-		if (!this.lastCam.equals(this.camera.matrixWorld)) {
-			this.lastCam.copy(this.camera.matrixWorld);
-			pt.updateCamera();
-			this.lastMove = now;
-		}
-		// Walls fade in orbit views; refresh materials once the camera rests.
-		if (!this.interacting && !this.tween && now - this.lastMove > 200) {
-			const cut = this.cutaway && !this.viewsMap[this.mode]?.interior;
-			const changed = this.walls.some((w) => {
-				const d = this.tmp.copy(this.camera.position).sub(w.mid).dot(w.normal);
-				return (cut && d > 0.2 ? 1 : 0) !== w.fade;
-			});
-			if (changed) {
-				this.snapFades();
-				pt.updateMaterials();
-			}
-		}
-		if (pt.samples < PHOTO_SAMPLES || this.photoShot) pt.renderSample();
-		this.opts.onPhoto?.(Math.floor(pt.samples));
-		if (this.photoShot) {
-			const done = this.photoShot;
-			this.photoShot = undefined;
-			this.renderer.domElement.toBlob(done, 'image/png');
-		}
-		this.dirty = false;
+		// Refresh reflections once the user stops clicking through options.
+		clearTimeout(this.envTimer);
+		this.envTimer = window.setTimeout(() => this.captureRoom(), 400);
 	}
 
 	material(id: string): MaterialDef | undefined {
@@ -511,7 +322,6 @@ export class Engine {
 		objects.push(structuredClone(o));
 		this.buildObject(objects[objects.length - 1], objects.length - 1);
 		this.invalidate(true);
-		this.refreshPhoto();
 		return objects.length - 1;
 	}
 
@@ -527,7 +337,6 @@ export class Engine {
 		}
 		this.removeNode(i);
 		this.buildObject(o, i);
-		this.refreshPhoto();
 	}
 
 	removeObject(i: number) {
@@ -536,7 +345,6 @@ export class Engine {
 		this.design.objects.splice(i, 1);
 		this.objectNodes.splice(i, 1);
 		this.invalidate(true);
-		this.refreshPhoto();
 	}
 
 	setDimensions(on: boolean) {
@@ -623,7 +431,6 @@ export class Engine {
 		this.corners = [];
 		this.labels = [];
 		this.interiorLights = [];
-		this.windowLights = [];
 		this.objectNodes = [];
 	}
 
@@ -817,13 +624,6 @@ export class Engine {
 				gl.position.set(cx, cy, z);
 				gl.castShadow = false;
 				g.add(gl);
-				// Daylight from the opening, used only by photo mode: a light the path tracer can
-				// sample directly converges far faster than sky light found by chance through the glass.
-				const day = new THREE.RectAreaLight('#f3f5fb', 0, W - 0.1, Hh - 0.1);
-				day.position.set(cx, cy, -0.03);
-				day.visible = false;
-				g.add(day);
-				this.windowLights.push(day);
 				if (o.t === 'window') {
 					box(g, W + 0.08, 0.03, 0.24, sillM, cx, o.v0 - 0.015, -0.06);
 					const rh = Math.min(0.5, o.v0 - 0.3);
@@ -958,6 +758,64 @@ export class Engine {
 		this.dims.add(new THREE.LineSegments(dg, this.lineMat));
 		this.world.add(this.dims);
 		this.applyLabels(this.showDims && !this.inside);
+	}
+
+	/**
+	 * Photographs the room from its middle into a cube map and uses it as the environment:
+	 * surfaces then pick up light bounced off the actual walls, floor and windows, and glossy
+	 * fronts and worktops reflect the room. One cheap render per load, nothing per frame.
+	 */
+	private captureRoom() {
+		if (!this.design) return;
+		const P = this.design.room.outline;
+		// Area centroid of the outline (inside for ordinary L and U shapes).
+		let A = 0,
+			cx = 0,
+			cy = 0;
+		for (let i = 0; i < P.length; i++) {
+			const [x0, y0] = P[i],
+				[x1, y1] = P[(i + 1) % P.length];
+			const k = x0 * y1 - x1 * y0;
+			A += k;
+			cx += (x0 + x1) * k;
+			cy += (y0 + y1) * k;
+		}
+		if (Math.abs(A) < 1e-6) return;
+		cx /= 3 * A;
+		cy /= 3 * A;
+		const H = this.design.room.height;
+		const cube = new THREE.WebGLCubeRenderTarget(this.small ? 128 : 256, {
+			type: THREE.HalfFloatType
+		});
+		const cam = new THREE.CubeCamera(0.05, 60, cube);
+		cam.position.set(cx, Math.min(1.4, H * 0.55), -cy);
+		// Capture the room as it really is: solid walls, a ceiling, no helpers.
+		const fades = this.walls.map((w) => w.fade);
+		for (const w of this.walls) this.fade(w.mats, 0);
+		for (const c of this.corners) this.fade([c.mat], 0);
+		const ceil = this.ceiling?.visible ?? false;
+		if (this.ceiling) this.ceiling.visible = true;
+		const dims = this.dims.visible;
+		this.dims.visible = false;
+		this.ground.visible = false;
+		this.scene.environment = this.studioEnv;
+		this.scene.environmentIntensity = 0.55;
+		cam.update(this.renderer, this.scene);
+		this.ground.visible = true;
+		this.dims.visible = dims;
+		if (this.ceiling) this.ceiling.visible = ceil;
+		this.walls.forEach((w, i) => this.fade(w.mats, fades[i]));
+		for (const c of this.corners)
+			this.fade([c.mat], Math.max(this.walls[c.a].fade, this.walls[c.b].fade));
+		const pmrem = new THREE.PMREMGenerator(this.renderer);
+		const env = pmrem.fromCubemap(cube.texture);
+		pmrem.dispose();
+		cube.dispose();
+		this.roomEnv?.dispose();
+		this.roomEnv = env;
+		this.scene.environment = env.texture;
+		this.scene.environmentIntensity = 1;
+		this.dirty = true;
 	}
 
 	private bounds() {
@@ -1122,10 +980,8 @@ export class Engine {
 				this.setInterior(tw.view.interior);
 				this.controls.enabled = true;
 				this.controls.update();
-				if (this.photo) this.refreshPhoto();
 			}
 		} else this.controls.update();
-		if (this.photo) return this.photoFrame(now);
 		const cut = this.cutaway && !this.viewsMap[this.mode]?.interior;
 		let fading = false;
 		for (const w of this.walls) {
