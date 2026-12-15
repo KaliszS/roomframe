@@ -58,6 +58,70 @@ function interiorLight(g: THREE.Object3D, c: CatalogContext, y: number, on: numb
 	c.interiorLights.push(l);
 }
 
+/** Soft-edged slab top on two pedestals, each made of two pebble-shaped halves. */
+function organicTable(
+	g: THREE.Group,
+	w: number,
+	d: number,
+	h: number,
+	top: THREE.Material,
+	legs: THREE.Material
+) {
+	const T = 0.08,
+		bt = 0.03,
+		bs = 0.03;
+	const outline = new THREE.Shape();
+	const n = 96,
+		a = w / 2 - bs,
+		b = d / 2 - bs,
+		e = 2 / 5;
+	for (let i = 0; i <= n; i++) {
+		const t = (i / n) * Math.PI * 2,
+			c = Math.cos(t),
+			sn = Math.sin(t);
+		const x = a * Math.sign(c) * Math.abs(c) ** e;
+		const z = b * Math.sign(sn) * Math.abs(sn) ** e * (1 - 0.05 * (x / a));
+		if (i === 0) outline.moveTo(x, z);
+		else outline.lineTo(x, z);
+	}
+	const tg = new THREE.ExtrudeGeometry(outline, {
+		depth: T - 2 * bt,
+		bevelEnabled: true,
+		bevelThickness: bt,
+		bevelSize: bs,
+		bevelSegments: 8,
+		curveSegments: 4
+	});
+	tg.rotateX(-Math.PI / 2);
+	add(g, tg, top, 0, h - T + bt, 0);
+	const H = h - T + 0.005,
+		pw = d * 0.27;
+	const petal = new THREE.Shape();
+	petal.moveTo(-pw * 0.8, 0);
+	petal.lineTo(pw * 0.8, 0);
+	petal.quadraticCurveTo(pw, 0, pw, 0.08);
+	petal.bezierCurveTo(pw, H * 0.5, pw * 0.75, H * 0.8, pw * 0.68, H);
+	petal.lineTo(-pw * 0.68, H);
+	petal.bezierCurveTo(-pw * 0.75, H * 0.8, -pw, H * 0.5, -pw, 0.08);
+	petal.quadraticCurveTo(-pw, 0, -pw * 0.8, 0);
+	const th = 0.145,
+		pb = 0.05;
+	const pg = new THREE.ExtrudeGeometry(petal, {
+		depth: th - 2 * pb,
+		bevelEnabled: true,
+		bevelThickness: pb,
+		bevelSize: 0.015,
+		bevelSegments: 8,
+		curveSegments: 16
+	});
+	pg.translate(0, 0, -(th - 2 * pb) / 2);
+	pg.rotateY(Math.PI / 2);
+	// Pedestals are 30 cm thick with 102 cm between them, scaled to the table length.
+	const px = Math.min(0.66, w / 2 - 0.25);
+	for (const side of [-1, 1])
+		for (const half of [-1, 1]) add(g, pg.clone(), legs, side * px + half * 0.0755, 0, 0);
+}
+
 /** Front of every object faces local −Z; its back is at +Z. Units are metres. */
 export const CATALOG: Record<string, Builder> = {
 	sofa(o, g, c) {
@@ -141,6 +205,10 @@ export const CATALOG: Record<string, Builder> = {
 			h = num(o.h, 0.75);
 		const top = slot(o, c, 'top', '#4b3022'),
 			legs = slot(o, c, 'legs', (o.materials?.top as MaterialRef) ?? '#4b3022');
+		if (o.style === 'organic') {
+			organicTable(g, w, d, h, top, legs);
+			return;
+		}
 		if (o.style === 'round') {
 			cyl(g, w / 2, w / 2, 0.04, top, 0, h - 0.02, 0, 64);
 			cyl(g, 0.08, 0.2, h - 0.04, legs, 0, (h - 0.04) / 2, 0, 32);

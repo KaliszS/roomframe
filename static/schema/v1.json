@@ -512,7 +512,7 @@
                     },
                     "sinkWidth": {
                       "type": "number",
-                      "description": "Above 0.6 m: sink with a draining board."
+                      "description": "From 0.5 m: sink with a draining board."
                     },
                     "bowl": {
                       "enum": [
@@ -520,6 +520,14 @@
                         "end"
                       ],
                       "default": "end"
+                    },
+                    "sinkAlign": {
+                      "enum": [
+                        "start",
+                        "center",
+                        "end"
+                      ],
+                      "default": "center"
                     }
                   }
                 }
@@ -633,7 +641,7 @@
         },
         "style": {
           "type": "string",
-          "description": "sofa: leather; table: round; pendant: globes, dome, spiral."
+          "description": "sofa: leather; table: round, organic; pendant: globes, dome, spiral."
         },
         "drop": {
           "type": "number",

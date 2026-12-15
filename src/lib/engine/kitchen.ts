@@ -214,12 +214,15 @@ export function buildKitchen(k: Kitchen, lib: MaterialLibrary, parent: THREE.Obj
 			if (type === 'sink' || mod.sink) {
 				const sw = Math.min(mod.sinkWidth ?? 0.44, w - 0.02);
 				const dark = lib.get({ type: 'metal', color: '#55585b', roughness: 0.45 });
-				let tapS = sm;
-				if (sw > 0.6) {
+				const align = mod.sinkAlign ?? 'center';
+				const sc =
+					align === 'end' ? s1 - 0.03 - sw / 2 : align === 'start' ? s0 + 0.03 + sw / 2 : sm;
+				let tapS = sc;
+				if (sw >= 0.5) {
 					// Inset sink with a bowl at one end and a ribbed draining board.
-					const a0 = sm - sw / 2,
-						a1 = sm + sw / 2,
-						bw = Math.min(0.42, sw * 0.5);
+					const a0 = sc - sw / 2,
+						a1 = sc + sw / 2,
+						bw = Math.min(0.42, sw * 0.52);
 					const atEnd = (mod.bowl ?? 'end') === 'end';
 					const b0 = atEnd ? a1 - 0.03 - bw : a0 + 0.03,
 						b1 = b0 + bw;
@@ -232,8 +235,8 @@ export function buildKitchen(k: Kitchen, lib: MaterialLibrary, parent: THREE.Obj
 					tapS = (b0 + b1) / 2;
 				} else {
 					// Undermount bowl: a darker recess set into the worktop.
-					rb(sm - sw / 2, sm + sw / 2, 0.11, 0.49, KH, KH + 0.0015, SK, false);
-					rb(sm - sw / 2 + 0.02, sm + sw / 2 - 0.02, 0.13, 0.47, KH, KH + 0.0022, dark, false);
+					rb(sc - sw / 2, sc + sw / 2, 0.11, 0.49, KH, KH + 0.0015, SK, false);
+					rb(sc - sw / 2 + 0.02, sc + sw / 2 - 0.02, 0.13, 0.47, KH, KH + 0.0022, dark, false);
 				}
 				cyl(kit, 0.024, 0.026, 0.05, FA, 0, 0, 0, 24).position.copy(pt(tapS, 0.045, KH + 0.025));
 				const curve = new THREE.CatmullRomCurve3([
