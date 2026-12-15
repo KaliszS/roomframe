@@ -212,30 +212,38 @@ export function buildKitchen(k: Kitchen, lib: MaterialLibrary, parent: THREE.Obj
 					front(s0 + (i * w) / nd, s0 + ((i + 1) * w) / nd, PL, CH, 't', { base: true });
 			}
 			if (type === 'sink' || mod.sink) {
-				// Undermount bowl: a darker recess set into the worktop, and a swan-neck tap.
-				rb(sm - 0.22, sm + 0.22, 0.11, 0.49, KH, KH + 0.0015, SK, false);
-				rb(
-					sm - 0.2,
-					sm + 0.2,
-					0.13,
-					0.47,
-					KH,
-					KH + 0.0022,
-					lib.get({ type: 'metal', color: '#55585b', roughness: 0.45 }),
-					false
-				);
-				cyl(kit, 0.024, 0.026, 0.05, FA, 0, 0, 0, 24).position.copy(pt(sm, 0.06, KH + 0.025));
+				const sw = Math.min(mod.sinkWidth ?? 0.44, w - 0.02);
+				const dark = lib.get({ type: 'metal', color: '#55585b', roughness: 0.45 });
+				let tapS = sm;
+				if (sw > 0.6) {
+					// Inset sink with a bowl at one end and a ribbed draining board.
+					const a0 = sm - sw / 2,
+						a1 = sm + sw / 2,
+						bw = Math.min(0.42, sw * 0.5);
+					const atEnd = (mod.bowl ?? 'end') === 'end';
+					const b0 = atEnd ? a1 - 0.03 - bw : a0 + 0.03,
+						b1 = b0 + bw;
+					rb(a0, a1, 0.07, 0.52, KH, KH + 0.004, SK, false);
+					rb(b0, b1, 0.11, 0.48, KH, KH + 0.0048, dark, false);
+					const d0 = atEnd ? a0 + 0.04 : b1 + 0.04,
+						d1 = atEnd ? b0 - 0.04 : a1 - 0.04;
+					for (let x = d0; x + 0.012 < d1; x += 0.035)
+						rb(x, x + 0.012, 0.14, 0.45, KH + 0.004, KH + 0.0046, dark, false);
+					tapS = (b0 + b1) / 2;
+				} else {
+					// Undermount bowl: a darker recess set into the worktop.
+					rb(sm - sw / 2, sm + sw / 2, 0.11, 0.49, KH, KH + 0.0015, SK, false);
+					rb(sm - sw / 2 + 0.02, sm + sw / 2 - 0.02, 0.13, 0.47, KH, KH + 0.0022, dark, false);
+				}
+				cyl(kit, 0.024, 0.026, 0.05, FA, 0, 0, 0, 24).position.copy(pt(tapS, 0.045, KH + 0.025));
 				const curve = new THREE.CatmullRomCurve3([
-					pt(sm, 0.06, KH + 0.04),
-					pt(sm, 0.06, KH + 0.3),
-					pt(sm, 0.12, KH + 0.37),
-					pt(sm, 0.2, KH + 0.33),
-					pt(sm, 0.22, KH + 0.26)
+					pt(tapS, 0.045, KH + 0.04),
+					pt(tapS, 0.045, KH + 0.3),
+					pt(tapS, 0.11, KH + 0.37),
+					pt(tapS, 0.2, KH + 0.33),
+					pt(tapS, 0.22, KH + 0.26)
 				]);
 				add(kit, new THREE.TubeGeometry(curve, 40, 0.011, 12), FA, 0, 0, 0);
-				intoAxis(cyl(kit, 0.007, 0.007, 0.07, FA, 0, 0, 0, 10)).position.copy(
-					pt(sm, 0.1, KH + 0.12)
-				);
 			}
 			if (mod.hob) rr(s0 + 0.01, s1 - 0.01, 0.05, 0.56, KH - 0.002, KH + 0.005, hob, 0.002);
 		}

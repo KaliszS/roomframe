@@ -124,6 +124,10 @@ export interface BaseModule {
 	hob?: boolean;
 	/** Put a sink in the worktop above this module. */
 	sink?: boolean;
+	/** Sink width in metres. Above 0.6 m it becomes a sink with a draining board. */
+	sinkWidth?: number;
+	/** Which end of a sink with a draining board holds the bowl (default `end`). */
+	bowl?: 'start' | 'end';
 }
 
 export interface UpperModule {
