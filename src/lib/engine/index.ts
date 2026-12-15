@@ -97,6 +97,12 @@ export class Engine {
 	private composer: EffectComposer;
 	private ao: GTAOPass;
 	private highQuality: boolean;
+	/** Render on demand: set when something on screen may have changed. */
+	private dirty = true;
+	private interacting = false;
+	private lastMove = 0;
+	private hqPending = false;
+	private warm: THREE.Material[] = [];
 
 	constructor(
 		private el: HTMLElement,
@@ -120,6 +126,17 @@ export class Engine {
 
 		this.controls = new OrbitControls(this.camera, this.renderer.domElement);
 		this.controls.enableDamping = true;
+		this.controls.addEventListener('start', () => (this.interacting = true));
+		this.controls.addEventListener('end', () => {
+			this.interacting = false;
+			this.lastMove = performance.now();
+		});
+		this.controls.addEventListener('change', () => {
+			this.lastMove = performance.now();
+			this.dirty = true;
+		});
+		// The scene is static, so shadows are recomputed only when it changes.
+		this.renderer.shadowMap.autoUpdate = false;
 		this.controls.dampingFactor = 0.08;
 
 		this.scene.add(new THREE.HemisphereLight('#ffffff', '#cdbfab', 0.55));
@@ -197,6 +214,43 @@ export class Engine {
 		this.sun.shadow.camera.updateProjectionMatrix();
 		const mode = this.viewsMap[this.mode] ? this.mode : 'orbit';
 		this.setView(mode, true);
+		this.invalidate(true);
+	}
+
+	/** Requests a new frame; `shadows` also recomputes the shadow map. */
+	invalidate(shadows = false) {
+		this.dirty = true;
+		if (shadows) this.renderer.shadowMap.needsUpdate = true;
+	}
+
+	/**
+	 * Generates textures and compiles shaders for material variants ahead of time,
+	 * a few per idle slot, so switching options later does not stall a frame.
+	 */
+	prewarm(defs: MaterialDef[]) {
+		for (const m of this.warm) m.dispose();
+		this.warm = [];
+		const lib = this.lib,
+			queue = [...defs];
+		const idle = (fn: () => void) =>
+			'requestIdleCallback' in window
+				? (window as Window).requestIdleCallback(fn, { timeout: 500 })
+				: setTimeout(fn, 30);
+		const step = () => {
+			if (lib !== this.lib) return;
+			const d = queue.shift();
+			if (!d) {
+				const tmp = new THREE.Scene();
+				for (const m of this.warm) tmp.add(new THREE.Mesh(new THREE.PlaneGeometry(0.01, 0.01), m));
+				this.renderer.compileAsync(tmp, this.camera, this.scene).catch(() => {});
+				return;
+			}
+			const m = new THREE.MeshPhysicalMaterial();
+			lib.apply(m, d);
+			this.warm.push(m);
+			idle(step);
+		};
+		idle(step);
 	}
 
 	/** The current design, including material changes made through {@link setMaterial}. */
@@ -241,6 +295,7 @@ export class Engine {
 
 	setMaterial(id: string, patch: MaterialDef) {
 		this.lib.set(id, patch);
+		this.invalidate(true);
 	}
 
 	material(id: string): MaterialDef | undefined {
@@ -251,6 +306,7 @@ export class Engine {
 		const objects = (this.design.objects ??= []);
 		objects.push(structuredClone(o));
 		this.buildObject(objects[objects.length - 1], objects.length - 1);
+		this.invalidate(true);
 		return objects.length - 1;
 	}
 
@@ -259,6 +315,7 @@ export class Engine {
 		if (!o) return;
 		const keepModel = o.type === 'model' && patch.src === undefined && this.objectNodes[i];
 		Object.assign(o, patch);
+		this.invalidate(true);
 		if (keepModel) {
 			this.placeObject(this.objectNodes[i], o);
 			return;
@@ -272,6 +329,7 @@ export class Engine {
 		this.removeNode(i);
 		this.design.objects.splice(i, 1);
 		this.objectNodes.splice(i, 1);
+		this.invalidate(true);
 	}
 
 	setDimensions(on: boolean) {
@@ -282,6 +340,7 @@ export class Engine {
 	/** Ambient occlusion and multisampling; heavier on the GPU. */
 	setQuality(high: boolean) {
 		this.highQuality = high;
+		this.dirty = true;
 	}
 
 	get quality() {
@@ -290,10 +349,12 @@ export class Engine {
 
 	setCutaway(on: boolean) {
 		this.cutaway = on;
+		this.dirty = true;
 	}
 
 	setLanguage(lang: string) {
 		this.lang = lang;
+		this.dirty = true;
 		for (const l of this.labels) l.obj.element.textContent = tr(l.text, lang);
 	}
 
@@ -303,6 +364,7 @@ export class Engine {
 		const hsl = { h: 0, s: 0, l: 0 };
 		c.getHSL(hsl);
 		this.lineMat.color.set(hsl.l < 0.2 ? '#c9c9c4' : '#4a4a46');
+		this.dirty = true;
 	}
 
 	stats(): RoomStats {
@@ -363,7 +425,8 @@ export class Engine {
 			H: this.design.room.height,
 			rnd: rng(7),
 			interiorLights: this.interiorLights,
-			warn: (m) => this.opts.onWarning?.(m)
+			warn: (m) => this.opts.onWarning?.(m),
+			loaded: () => this.invalidate(true)
 		};
 	}
 
@@ -457,6 +520,14 @@ export class Engine {
 		this.ceiling.castShadow = true;
 		this.ceiling.visible = false;
 		this.world.add(this.ceiling);
+		// Invisible ceiling that still blocks sunlight, so light enters only through windows.
+		const caster = new THREE.Mesh(
+			fg.clone(),
+			new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })
+		);
+		caster.position.y = H + 0.002;
+		caster.castShadow = true;
+		this.world.add(caster);
 		const tileM = lib.get('hall-tile'),
 			stoneM = lib.get('concrete'),
 			railM = lib.get('steel-dark');
@@ -722,6 +793,7 @@ export class Engine {
 	// ---------- camera & frame ----------
 
 	private applyLabels(on: boolean) {
+		this.dirty = true;
 		this.dims.visible = on;
 		for (const l of this.labels) {
 			l.obj.visible = on;
@@ -759,6 +831,7 @@ export class Engine {
 		if (this.ceiling) this.ceiling.visible = on;
 		for (const l of this.interiorLights) l.intensity = on ? l.userData.on : 0;
 		this.configure(on);
+		this.invalidate(true);
 		this.applyLabels(this.showDims && !on);
 	}
 
@@ -796,6 +869,7 @@ export class Engine {
 		this.labelsRenderer.setSize(w, h);
 		this.camera.aspect = w / h;
 		this.camera.updateProjectionMatrix();
+		this.dirty = true;
 	}
 
 	private fade(mats: THREE.MeshStandardMaterial[], f: number) {
@@ -808,15 +882,17 @@ export class Engine {
 	/** Renders one frame. Called by the animation loop; exposed for tests. */
 	frame() {
 		if (!this.design) return;
+		const now = performance.now();
 		const tw = this.tween;
 		if (tw) {
-			const k = Math.min(1, (performance.now() - tw.start) / tw.dur);
+			const k = Math.min(1, (now - tw.start) / tw.dur);
 			const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
 			this.camera.position.lerpVectors(tw.p0, tw.view.pos, e);
 			this.controls.target.lerpVectors(tw.q0, tw.view.target, e);
 			this.camera.fov = tw.f0 + (tw.view.fov - tw.f0) * e;
 			this.camera.updateProjectionMatrix();
 			this.camera.lookAt(this.controls.target);
+			this.lastMove = now;
 			if (k >= 1) {
 				this.tween = null;
 				this.setInterior(tw.view.interior);
@@ -825,16 +901,29 @@ export class Engine {
 			}
 		} else this.controls.update();
 		const cut = this.cutaway && !this.viewsMap[this.mode]?.interior;
+		let fading = false;
 		for (const w of this.walls) {
 			const d = this.tmp.copy(this.camera.position).sub(w.mid).dot(w.normal);
-			w.fade += ((cut && d > 0.2 ? 1 : 0) - w.fade) * 0.15;
-			this.fade(w.mats, w.fade);
+			const target = cut && d > 0.2 ? 1 : 0;
+			if (Math.abs(target - w.fade) > 0.002) {
+				w.fade += (target - w.fade) * 0.15;
+				fading = true;
+				this.fade(w.mats, w.fade);
+			}
 		}
-		for (const c of this.corners)
-			this.fade([c.mat], Math.max(this.walls[c.a].fade, this.walls[c.b].fade));
-		if (this.highQuality) this.composer.render();
+		if (fading)
+			for (const c of this.corners)
+				this.fade([c.mat], Math.max(this.walls[c.a].fade, this.walls[c.b].fade));
+		const moving = !!this.tween || this.interacting || now - this.lastMove < 180 || fading;
+		if (!this.dirty && !moving && !this.hqPending) return;
+		// While the camera moves, skip ambient occlusion and multisampling to keep it smooth;
+		// the full-quality frame follows as soon as it stops.
+		const hq = this.highQuality && !moving;
+		if (hq) this.composer.render();
 		else this.renderer.render(this.scene, this.camera);
 		this.labelsRenderer.render(this.scene, this.camera);
+		this.hqPending = this.highQuality && !hq;
+		this.dirty = false;
 	}
 }
 

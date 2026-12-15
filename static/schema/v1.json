@@ -161,6 +161,11 @@
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        },
+        "clearcoatRoughness": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
         }
       }
     },

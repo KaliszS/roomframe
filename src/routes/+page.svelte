@@ -71,6 +71,14 @@
 		stats = engine.stats();
 		matTick++;
 		refreshModels();
+		// Prepare every option variant in the background so switching is instant.
+		engine.prewarm(
+			(d.options ?? []).flatMap((o) =>
+				(Array.isArray(o.material) ? o.material : [o.material]).flatMap((id) =>
+					o.choices.map((c) => ({ ...(engine?.material(id) ?? {}), ...c.set }))
+				)
+			)
+		);
 		status = msg;
 		issues = [];
 	}

@@ -155,61 +155,91 @@ function woodCanvas(
 	return { color: c, normal: joints ? normalCanvas(height, W, HH, 1.2) : null };
 }
 
-/** One ceramic tile with grout on its edges; the texture repeats once per tile. */
+/**
+ * A panel of N×N ceramic tiles with thin grout, tiny edge bevels, a slight tone
+ * difference per tile and a faint glaze texture. The texture repeats every N tiles.
+ */
+export const TILE_GRID = 4;
 function tileCanvas(color: string, grout: string, aspect: number) {
-	const W = 256,
-		H = Math.max(32, Math.round(256 / aspect));
+	const N = TILE_GRID,
+		TW = 192,
+		TH = Math.max(32, Math.round(TW / aspect));
+	const W = TW * N,
+		H = TH * N;
 	const [c, x] = canvas(W, H);
 	const img = x.createImageData(W, H);
 	const d = img.data,
 		height = new Float32Array(W * H);
 	const base = rgb(color),
 		g = rgb(grout);
-	const { vn } = valueNoise(3);
-	const gw = 3;
+	const { vn, r } = valueNoise(3);
+	const tone = Array.from({ length: N * N }, () => 1 + (r() - 0.5) * 0.035);
+	const gw = 1.2,
+		bev = 3;
 	for (let y = 0; y < H; y++)
 		for (let i = 0; i < W; i++) {
-			const e = Math.min(i, W - 1 - i, y, H - 1 - y);
+			const ti = Math.floor(i / TW),
+				tj = Math.floor(y / TH),
+				u = i - ti * TW,
+				v = y - tj * TH;
+			const e = Math.min(u, TW - 1 - u, v, TH - 1 - v);
 			const idx = y * W + i,
 				o = idx * 4;
-			const n = (vn(i * 0.05, y * 0.05) - 0.5) * 0.03;
-			let col = base.map((v) => v * (1 + n));
-			let h = 1;
+			const glaze = (vn(i * 0.02, y * 0.02) - 0.5) * 0.025 + (vn(i * 0.35, y * 0.35) - 0.5) * 0.012;
+			const k = tone[tj * N + ti] * (1 + glaze);
+			let col = base.map((v2) => v2 * k),
+				h = 1;
 			if (e < gw) ((col = g), (h = 0));
-			else if (e < gw + 3) h = 0.6 + (e - gw) * 0.13;
+			else if (e < gw + bev) {
+				const t = (e - gw) / bev;
+				h = 0.35 + 0.65 * t;
+				col = col.map((v2) => v2 * (0.96 + 0.04 * t));
+			}
 			height[idx] = h;
 			for (let q = 0; q < 3; q++) d[o + q] = col[q];
 			d[o + 3] = 255;
 		}
 	x.putImageData(img, 0, 0);
-	return { color: c, normal: normalCanvas(height, W, H, 3) };
+	return { color: c, normal: normalCanvas(height, W, H, 2.2) };
 }
 
-/** Marble: warped noise with thin, branching veins. */
+/**
+ * Marble: a soft cloudy base, main veins that wander and branch (drawn along
+ * contour lines of warped noise, with a diffuse halo), and fine hairline veins.
+ */
 function stoneCanvas(color: string, vein: string) {
-	const S = 768;
+	const S = 1024;
 	const [c, x] = canvas(S, S);
 	const img = x.createImageData(S, S);
 	const d = img.data,
 		base = rgb(color),
 		v2 = rgb(vein);
-	const { vn } = valueNoise(21);
-	const fbm = (u: number, v: number) =>
-		vn(u, v) * 0.5 +
-		vn(u * 2.1, v * 2.1) * 0.25 +
-		vn(u * 4.3, v * 4.3) * 0.15 +
-		vn(u * 8.7, v * 8.7) * 0.1;
+	const A = valueNoise(21),
+		B = valueNoise(57);
+	const fbm = (n: typeof A, u: number, v: number, o = 5) => {
+		let s = 0,
+			a = 0.5,
+			f = 1;
+		for (let k = 0; k < o; k++) ((s += n.vn(u * f, v * f) * a), (a *= 0.5), (f *= 2.03));
+		return s / (1 - 0.5 ** o);
+	};
 	for (let y = 0; y < S; y++)
 		for (let i = 0; i < S; i++) {
-			const u = i / 96,
-				v = y / 96,
-				f = fbm(u, v);
-			const a = Math.abs(Math.sin((u * 0.55 + v * 0.35 + f * 3.2) * 2.4));
-			const b = Math.abs(Math.sin((u * 0.2 - v * 0.6 + fbm(u + 7, v + 3) * 4) * 3.1));
-			const main = Math.pow(1 - Math.min(1, a / 0.09), 2) * 0.9;
-			const thin = Math.pow(1 - Math.min(1, b / 0.04), 2) * 0.55;
-			const cloud = (fbm(u * 0.4 + 11, v * 0.4) - 0.5) * 0.06;
-			const t = Math.min(1, main + thin);
+			const u = i / 128,
+				v = y / 128;
+			const wx = fbm(A, u * 0.6 + 3.1, v * 0.6),
+				wy = fbm(A, u * 0.6, v * 0.6 + 7.7);
+			const main = fbm(B, u * 0.35 + wx * 1.6, v * 0.5 + wy * 1.6, 5);
+			const hair = fbm(A, u * 1.3 + wx * 2.2 + 11, v * 1.1 + wy * 2.2, 4);
+			const width = 0.006 + 0.012 * fbm(B, u * 0.8 + 5, v * 0.8, 2);
+			const dm = Math.abs(main - 0.5),
+				dh = Math.abs(hair - 0.5);
+			const core = Math.max(0, 1 - dm / width) ** 1.5;
+			const halo = Math.exp(-dm / (width * 6)) * 0.22;
+			const fine =
+				Math.max(0, 1 - dh / 0.0035) * 0.55 * (fbm(B, u * 2, v * 2, 2) > 0.45 ? 1 : 0.25);
+			const cloud = (fbm(A, u * 0.25 + 20, v * 0.25, 3) - 0.5) * 0.05;
+			const t = Math.min(1, core * 0.85 + halo + fine);
 			const o = (y * S + i) * 4;
 			for (let q = 0; q < 3; q++) d[o + q] = base[q] * (1 + cloud) * (1 - t) + v2[q] * t;
 			d[o + 3] = 255;
@@ -434,7 +464,8 @@ export class MaterialLibrary {
 				m.map = t.map;
 				m.normalMap = t.normal;
 				m.normalScale.set(0.8, 0.8);
-				for (const x of [t.map, t.normal]) x?.repeat.set(1 / tw, 1 / th);
+				for (const x of [t.map, t.normal])
+					x?.repeat.set(1 / (tw * TILE_GRID), 1 / (th * TILE_GRID));
 				m.color.set('#ffffff');
 				m.roughness = 0.45;
 				break;
@@ -442,11 +473,11 @@ export class MaterialLibrary {
 			case 'stone': {
 				const vein = d.color2 ?? shade(color, 0.62);
 				const t = this.texture(`stone:${color}:${vein}`, () => stoneCanvas(color, vein))!;
-				t.repeat.set(1 / 0.9, 1 / 0.9);
+				t.repeat.set(1 / 1.6, 1 / 1.6);
 				m.map = t;
 				m.color.set('#ffffff');
-				m.roughness = 0.22;
-				m.clearcoat = 0.5;
+				m.roughness = 0.3;
+				m.clearcoat = 0.3;
 				break;
 			}
 			case 'fabric':
@@ -497,6 +528,7 @@ export class MaterialLibrary {
 		if (d.roughness !== undefined) m.roughness = d.roughness;
 		if (d.metalness !== undefined) m.metalness = d.metalness;
 		if (d.clearcoat !== undefined) m.clearcoat = d.clearcoat;
+		if (d.clearcoatRoughness !== undefined) m.clearcoatRoughness = d.clearcoatRoughness;
 		if (d.opacity !== undefined && type !== 'glass') {
 			m.opacity = d.opacity;
 			m.transparent = d.opacity < 1;

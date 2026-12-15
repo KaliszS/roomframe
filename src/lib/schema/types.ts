@@ -33,6 +33,8 @@ export interface MaterialDef {
 	tile?: Vec2;
 	/** Clear lacquer layer, 0–1 (stone worktops, glossy fronts). */
 	clearcoat?: number;
+	/** Roughness of the lacquer layer, 0–1 (low = glossy, high = satin). */
+	clearcoatRoughness?: number;
 	/** Fabric only: `knit` draws a woven pattern (rugs). */
 	pattern?: 'plain' | 'knit' | 'squares';
 	/** Image texture URL (relative, absolute with CORS, or a data URI). */

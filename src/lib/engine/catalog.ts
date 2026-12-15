@@ -12,6 +12,8 @@ export interface CatalogContext {
 	/** Lights that switch on in the walk-in views. */
 	interiorLights: THREE.Light[];
 	warn: (msg: string) => void;
+	/** Called when something loaded asynchronously (models). */
+	loaded?: () => void;
 }
 
 type Builder = (o: DesignObject, g: THREE.Group, c: CatalogContext) => void;
@@ -611,6 +613,7 @@ export const CATALOG: Record<string, Builder> = {
 				const c2 = bb.getCenter(V(0, 0, 0));
 				root.position.set(-c2.x * s, -bb.min.y * s, -c2.z * s);
 				g.add(root);
+				c.loaded?.();
 			},
 			undefined,
 			() => c.warn(`Could not load model "${o.name ?? src.slice(0, 40)}"`)
