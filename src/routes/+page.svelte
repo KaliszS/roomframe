@@ -313,6 +313,13 @@
 				onWarning: (m) => (status = m),
 				onViewChange: (id) => (current = id),
 				onPhoto: (n) => {
+					if (n === -2) {
+						// The GPU gave up (context lost): leave photo mode and tell the user.
+						photo = false;
+						photoSamples = -1;
+						status = t('photoFailed');
+						return;
+					}
 					if (n !== photoSamples) photoSamples = n;
 				}
 			});
@@ -403,9 +410,9 @@
 					<span class="badge" aria-live="polite">
 						{photoSamples < 0
 							? t('photoPreparing')
-							: photoSamples >= 400
+							: photoSamples >= 1000
 								? t('photoDone')
-								: `${t('photoRendering')} ${Math.round((photoSamples / 400) * 100)}%`}
+								: `${t('photoRendering')} ${Math.round((photoSamples / 1000) * 100)}%`}
 					</span>
 					<button class="chip" onclick={savePhoto} disabled={photoSamples < 0}>
 						{t('photoSave')}

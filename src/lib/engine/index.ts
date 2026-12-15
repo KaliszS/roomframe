@@ -52,7 +52,7 @@ export interface EngineOptions {
 }
 
 /** Samples after which photo mode stops refining (the image no longer changes visibly). */
-const PHOTO_SAMPLES = 400;
+const PHOTO_SAMPLES = 1000;
 
 const reducedMotion = () =>
 	typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -195,6 +195,12 @@ export class Engine {
 
 		this.renderer.domElement.addEventListener('dblclick', this.onDoubleClick);
 		this.ro = new ResizeObserver(() => this.resize());
+		this.renderer.domElement.addEventListener('webglcontextlost', (e) => {
+			e.preventDefault();
+			this.photo = false;
+			this.photoReady = false;
+			this.opts.onPhoto?.(-2);
+		});
 		this.ro.observe(el);
 		this.resize();
 		this.renderer.setAnimationLoop(() => this.frame());
@@ -338,21 +344,44 @@ export class Engine {
 			return;
 		}
 		this.opts.onPhoto?.(-1);
-		const { WebGLPathTracer, GradientEquirectTexture } = await import('three-gpu-pathtracer');
+		const { WebGLPathTracer, GradientEquirectTexture, DenoiseMaterial } =
+			await import('three-gpu-pathtracer');
+		const { FullScreenQuad } = await import('three/addons/postprocessing/Pass.js');
 		if (!this.photo) return;
 		if (!this.pt) {
 			const pt = (this.pt = new WebGLPathTracer(this.renderer));
-			pt.bounces = 6;
-			pt.transmissiveBounces = 4;
-			pt.filterGlossyFactor = 0.5;
-			pt.minSamples = 2;
+			// Keep every GPU call short: a long one freezes the browser or loses the context.
+			// The image is rendered in small tiles, at reduced resolution, with few bounces.
+			const n = this.small ? 5 : 4;
+			pt.tiles.set(n, n);
+			pt.renderScale = this.small ? 0.4 : 0.6;
+			pt.bounces = 4;
+			pt.transmissiveBounces = 2;
+			pt.minSamples = 1;
 			pt.renderDelay = 0;
 			pt.fadeDuration = 250;
-			pt.dynamicLowRes = true;
-			pt.lowResScale = 0.2;
-			pt.renderScale = this.small ? 0.6 : Math.min(1, 1.25 / this.renderer.getPixelRatio());
+			pt.dynamicLowRes = false;
 			pt.textureSize.set(this.small ? 512 : 1024, this.small ? 512 : 1024);
-			pt.tiles.set(this.small ? 2 : 1, this.small ? 2 : 1);
+			pt.filterGlossyFactor = 1;
+			// Edge-aware smoothing of the remaining grain, eased off as samples add up.
+			const denoise = new FullScreenQuad(
+				new DenoiseMaterial({
+					blending: THREE.CustomBlending,
+					premultipliedAlpha: this.renderer.getContextAttributes().premultipliedAlpha
+				})
+			);
+			pt.renderToCanvasCallback = (target, renderer, quad) => {
+				const m = denoise.material as InstanceType<typeof DenoiseMaterial>;
+				m.map = target.texture;
+				m.opacity = quad.material.opacity;
+				const k = Math.min(1, pt.samples / 500);
+				m.sigma = 6 - 4 * k;
+				m.threshold = 0.12 - 0.09 * k;
+				const ac = renderer.autoClear;
+				renderer.autoClear = false;
+				denoise.render(renderer);
+				renderer.autoClear = ac;
+			};
 			const sky = new GradientEquirectTexture(64);
 			sky.topColor.set('#cddcf2');
 			sky.bottomColor.set('#b3a998');
@@ -383,7 +412,10 @@ export class Engine {
 			this.scene.environmentIntensity = 1.6;
 			this.renderer.toneMappingExposure = this.inside ? 1.25 : 1.1;
 			if (cm) cm.emissiveIntensity = 0;
-			for (const l of this.windowLights) l.intensity = 0;
+			for (const l of this.windowLights) {
+				l.visible = true;
+				l.intensity = 7;
+			}
 			this.hemi.visible = false;
 			this.ground.visible = false;
 			this.labelsRenderer.domElement.style.visibility = 'hidden';
@@ -395,7 +427,10 @@ export class Engine {
 			this.renderer.toneMappingExposure = this.photoSaved.exp;
 			this.photoSaved = undefined;
 			if (cm) cm.emissiveIntensity = 0.45;
-			for (const l of this.windowLights) l.intensity = 2.2;
+			for (const l of this.windowLights) {
+				l.visible = false;
+				l.intensity = 0;
+			}
 			this.hemi.visible = true;
 			this.ground.visible = true;
 			this.labelsRenderer.domElement.style.visibility = '';
@@ -782,6 +817,13 @@ export class Engine {
 				gl.position.set(cx, cy, z);
 				gl.castShadow = false;
 				g.add(gl);
+				// Daylight from the opening, used only by photo mode: a light the path tracer can
+				// sample directly converges far faster than sky light found by chance through the glass.
+				const day = new THREE.RectAreaLight('#f3f5fb', 0, W - 0.1, Hh - 0.1);
+				day.position.set(cx, cy, -0.03);
+				day.visible = false;
+				g.add(day);
+				this.windowLights.push(day);
 				if (o.t === 'window') {
 					box(g, W + 0.08, 0.03, 0.24, sillM, cx, o.v0 - 0.015, -0.06);
 					const rh = Math.min(0.5, o.v0 - 0.3);
