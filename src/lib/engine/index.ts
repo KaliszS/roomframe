@@ -101,6 +101,8 @@ export class Engine {
 	private dirty = true;
 	private interacting = false;
 	private lastMove = 0;
+	private lastPos = new THREE.Vector3();
+	private lastQuat = new THREE.Quaternion();
 	private hqPending = false;
 	private warm: THREE.Material[] = [];
 	private studioEnv!: THREE.Texture;
@@ -140,10 +142,7 @@ export class Engine {
 			this.interacting = false;
 			this.lastMove = performance.now();
 		});
-		this.controls.addEventListener('change', () => {
-			this.lastMove = performance.now();
-			this.dirty = true;
-		});
+		this.controls.addEventListener('change', () => (this.dirty = true));
 		// The scene is static, so shadows are recomputed only when it changes.
 		this.renderer.shadowMap.autoUpdate = false;
 		this.controls.dampingFactor = 0.08;
@@ -171,16 +170,17 @@ export class Engine {
 		this.composer.addPass(new RenderPass(this.scene, this.camera));
 		this.ao = new GTAOPass(this.scene, this.camera, 1, 1);
 		this.ao.updateGtaoMaterial({
-			radius: 0.35,
-			distanceExponent: 1.5,
-			thickness: 1.2,
-			scale: 1.2,
+			radius: 0.6,
+			distanceExponent: 1.3,
+			thickness: 1.6,
+			scale: 1.5,
 			samples: 16
 		});
-		this.ao.blendIntensity = 0.9;
+		this.ao.blendIntensity = 1;
 		this.composer.addPass(this.ao);
 		this.composer.addPass(new OutputPass());
-		this.highQuality = !small;
+		// Affordable everywhere: the full-quality frame is drawn only once the camera stops.
+		this.highQuality = true;
 
 		this.renderer.domElement.addEventListener('dblclick', this.onDoubleClick);
 		this.ro = new ResizeObserver(() => this.resize());
@@ -996,6 +996,18 @@ export class Engine {
 		if (fading)
 			for (const c of this.corners)
 				this.fade([c.mat], Math.max(this.walls[c.a].fade, this.walls[c.b].fade));
+		// Count as movement only when the camera really moved: the look-around controls report
+		// tiny changes every frame, which used to keep the view in low quality forever.
+		const cam = this.camera;
+		if (
+			cam.position.distanceToSquared(this.lastPos) > 1e-6 ||
+			1 - Math.abs(cam.quaternion.dot(this.lastQuat)) > 1e-7
+		) {
+			this.lastPos.copy(cam.position);
+			this.lastQuat.copy(cam.quaternion);
+			this.lastMove = now;
+			this.dirty = true;
+		}
 		const moving = !!this.tween || this.interacting || now - this.lastMove < 180 || fading;
 		if (!this.dirty && !moving && !this.hqPending) return;
 		// While the camera moves, skip ambient occlusion and multisampling to keep it smooth;

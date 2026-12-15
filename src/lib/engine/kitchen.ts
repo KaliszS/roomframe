@@ -308,10 +308,11 @@ export function buildKitchen(k: Kitchen, lib: MaterialLibrary, parent: THREE.Obj
 			if (k.led !== false && s2 > u0) {
 				rb(u0 + 0.04, s2 - 0.04, UD - 0.06, UD - 0.04, UB - 0.005, UB, led, false);
 				const len = s2 - u0 - 0.1;
-				const light = new THREE.RectAreaLight('#ffd7a3', 9, len, 0.04);
+				// Warm strip that washes down the splashback, as real under-cabinet LEDs do.
+				const light = new THREE.RectAreaLight('#ffe9cf', 16, len, 0.06);
 				const p = pt((u0 + s2) / 2, UD - 0.05, UB - 0.008);
 				light.position.copy(p);
-				light.lookAt(pt((u0 + s2) / 2, UD + 0.25, 0));
+				light.lookAt(pt((u0 + s2) / 2, 0.1, UB - 0.9));
 				kit.add(light);
 			}
 		}
