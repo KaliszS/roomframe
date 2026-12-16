@@ -49,6 +49,9 @@ export function buildKitchen(k: Kitchen, lib: MaterialLibrary, parent: THREE.Obj
 	const m = k.materials ?? {};
 	const frontsRef = m.fronts ?? '#e2c8a2';
 	const KF = lib.get(m.fronts, '#e2c8a2');
+	// Wall units and tall units may have their own fronts; both default to the base fronts.
+	const KFU = m.upperFronts ? lib.get(m.upperFronts) : KF;
+	const KFT = m.tallFronts ? lib.get(m.tallFronts) : KF;
 	const KC = m.carcass ? lib.get(m.carcass) : lib.derive(frontsRef, 0.93);
 	const KP = m.plinth ? lib.get(m.plinth) : lib.derive(frontsRef, 0.7);
 	const KT = lib.get(m.worktop, '#d6d3cd');
@@ -133,7 +136,7 @@ export function buildKitchen(k: Kitchen, lib: MaterialLibrary, parent: THREE.Obj
 			h0: number,
 			h1: number,
 			hp: '' | 't' | 'b' | 'm',
-			opts: { t?: number; base?: boolean } = {}
+			opts: { t?: number; base?: boolean; mat?: THREE.Material } = {}
 		) => {
 			const t = opts.t ?? KD;
 			let top = h1;
@@ -142,7 +145,7 @@ export function buildKitchen(k: Kitchen, lib: MaterialLibrary, parent: THREE.Obj
 				// Dark channel just in front of the carcass, visible in the gap above the front.
 				rb(s0, s1, t - 0.01, t + 0.003, top, h1 - 0.001, GM, false);
 			}
-			rr(s0 + G, s1 - G, t, t + 0.019, h0 + G, top - G, KF);
+			rr(s0 + G, s1 - G, t, t + 0.019, h0 + G, top - G, opts.mat ?? KF);
 			if (style !== 'bar' || !hp) return;
 			const hy = hp === 't' ? h1 - 0.05 : hp === 'b' ? h0 + 0.05 : (h0 + h1) / 2,
 				sm = (s0 + s1) / 2;
@@ -172,7 +175,9 @@ export function buildKitchen(k: Kitchen, lib: MaterialLibrary, parent: THREE.Obj
 				const fr = mod.fronts ?? [0.8, 0.85, TH - PL - 1.65];
 				let h = PL;
 				fr.forEach((fh, i) => {
-					front(s0, s1, h, Math.min(TH, h + fh), i === 0 ? 't' : i === fr.length - 1 ? 'b' : 'm');
+					front(s0, s1, h, Math.min(TH, h + fh), i === 0 ? 't' : i === fr.length - 1 ? 'b' : 'm', {
+						mat: KFT
+					});
 					h += fh;
 				});
 				continue;
@@ -282,7 +287,7 @@ export function buildKitchen(k: Kitchen, lib: MaterialLibrary, parent: THREE.Obj
 					HB = UB + 0.08;
 				// The unit above a hood is shorter; the slim hood sits in the space below it.
 				rb(s0, s1, 0, UD, hood ? HB : UB, UT, KC);
-				front(s0, s1, hood ? HB : UB - drop, UT, 'b', { t: UD });
+				front(s0, s1, hood ? HB : UB - drop, UT, 'b', { t: UD, mat: KFU });
 				if (hood && m.hoodCover) {
 					// Panel in the front colour hiding the hood; a material with `hidden` reveals it.
 					rr(s0 + G, s1 - G, UD, UD + 0.019, UB - drop + G, HB - G, lib.get(m.hoodCover));

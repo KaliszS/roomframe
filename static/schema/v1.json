@@ -451,7 +451,15 @@
             },
             "hoodCover": {
               "$ref": "#/$defs/materialRef",
-              "description": "Panel in front of the hood; hide it to show the hood."
+              "description": "Panel in front of a slim hood; hide it to show the hood."
+            },
+            "upperFronts": {
+              "$ref": "#/$defs/materialRef",
+              "description": "Fronts of the wall units; defaults to fronts."
+            },
+            "tallFronts": {
+              "$ref": "#/$defs/materialRef",
+              "description": "Fronts of tall units such as a built-in fridge; defaults to fronts."
             }
           }
         },

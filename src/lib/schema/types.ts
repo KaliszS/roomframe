@@ -179,6 +179,10 @@ export interface Kitchen {
 		gola?: MaterialRef;
 		tap?: MaterialRef;
 		sink?: MaterialRef;
+		/** Fronts of the wall units; defaults to `fronts`. */
+		upperFronts?: MaterialRef;
+		/** Fronts of tall units (e.g. a built-in fridge); defaults to `fronts`. */
+		tallFronts?: MaterialRef;
 		/** Panel in front of a slim hood (usually like the fronts); hide it to show the hood. */
 		hoodCover?: MaterialRef;
 	};

@@ -77,14 +77,14 @@ The full format is described by the [JSON Schema](static/schema/v1.json); editor
 
 ### Sections
 
-| Key         | Contents                                                                                                       |
-| ----------- | -------------------------------------------------------------------------------------------------------------- |
-| `room`      | `height`, `outline`, `wallThickness`, `openings`, `partitions`, `balcony`, `labels`, `wallLabels`, `materials` |
-| `materials` | Library of named materials. Objects, the kitchen, the room and options refer to them by id                     |
-| `kitchen`   | Sizes, `materials` (fronts, worktop, splashback, handles, tap…) and `runs` of base and wall modules            |
-| `objects`   | Catalog items or models with position `x`, `y`, `z`, direction `rot` (degrees), size and `materials`           |
-| `views`     | Walk-in cameras: `name`, `eye` and `look` as `[x, y, height]`                                                  |
-| `options`   | Choices shown in the panel; each choice merges `set` into one or more library materials                        |
+| Key         | Contents                                                                                                                                |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `room`      | `height`, `outline`, `wallThickness`, `openings`, `partitions`, `balcony`, `labels`, `wallLabels`, `materials`                          |
+| `materials` | Library of named materials. Objects, the kitchen, the room and options refer to them by id                                              |
+| `kitchen`   | Sizes, `materials` (fronts, upperFronts, tallFronts, worktop, splashback, handles, tap, hoodCover…) and `runs` of base and wall modules |
+| `objects`   | Catalog items or models with position `x`, `y`, `z`, direction `rot` (degrees), size and `materials`                                    |
+| `views`     | Walk-in cameras: `name`, `eye` and `look` as `[x, y, height]`                                                                           |
+| `options`   | Choices shown in the panel; each choice merges `set` into one or more library materials                                                 |
 
 Text such as names and labels can be a string or a map of languages, e.g. `{ "en": "Kitchen", "pl": "Kuchnia" }`.
 
