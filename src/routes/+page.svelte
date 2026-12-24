@@ -247,6 +247,9 @@
 		const col = c.swatch ?? c.set.color ?? '#cccccc';
 		if (c.set.hidden)
 			return 'background: repeating-linear-gradient(45deg, transparent 0 5px, var(--line) 5px 7px)';
+		const mix = c.set.colors;
+		if (mix?.length)
+			return `background: linear-gradient(90deg, ${mix.map((m, i) => `${m} ${(i * 100) / mix.length}% ${((i + 1) * 100) / mix.length}%`).join(', ')})`;
 		if (c.set.type === 'wood')
 			return `background: linear-gradient(135deg, ${col} 0 40%, ${c.set.color2 ?? col} 40% 60%, ${col} 60%)`;
 		if (c.set.type === 'stone')
@@ -390,12 +393,7 @@
 				</div>
 			</div>
 		{/if}
-		<button
-			class="toggle"
-			aria-expanded={panel}
-			aria-controls="panel"
-			onclick={togglePanel}
-		>
+		<button class="toggle" aria-expanded={panel} aria-controls="panel" onclick={togglePanel}>
 			{panel ? t('panelHide') : t('panelShow')}
 		</button>
 		{#if failed}

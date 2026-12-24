@@ -39,8 +39,15 @@ export interface MaterialDef {
 	clearcoat?: number;
 	/** Roughness of the lacquer layer, 0–1 (low = glossy, high = satin). */
 	clearcoatRoughness?: number;
-	/** Fabric only: `knit` draws a woven pattern (rugs). */
-	pattern?: 'plain' | 'knit' | 'squares';
+	/**
+	 * Fabric: `knit` draws a woven pattern (rugs). Tiles: `hex` lays upright hexagons, `leaf`
+	 * upright leaves, `chevron` a 45° zigzag where `tile` is [column width, vertical pitch].
+	 */
+	pattern?: 'plain' | 'knit' | 'squares' | 'hex' | 'chevron' | 'leaf';
+	/** Mosaic tiles only: colour of marble veins. Empty string: none. */
+	vein?: string;
+	/** Tiles only: colours mixed at random between pieces (mosaics). Empty list: use `color`. */
+	colors?: string[];
 	/** Image texture URL (relative, absolute with CORS, or a data URI). */
 	src?: string;
 	/** Emissive colour and strength (lamps, LED strips). */

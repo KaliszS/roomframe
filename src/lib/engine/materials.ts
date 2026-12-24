@@ -212,6 +212,120 @@ function tileCanvas(color: string, grout: string, aspect: number) {
 	return { color: c, normal: normalCanvas(height, W, H, 2.2) };
 }
 
+type Lay = 'grid' | 'hex' | 'chevron' | 'leaf';
+/** Columns and rows of pieces in one repeat of a mosaic texture (even, so patterns wrap). */
+const MOSAIC: Record<Lay, [number, number]> = {
+	grid: [16, 4],
+	hex: [12, 12],
+	chevron: [8, 12],
+	leaf: [48, 8]
+};
+/** Size in metres covered by one repeat of a mosaic texture. */
+function mosaicSize(tw: number, th: number, lay: Lay) {
+	const [cols, rows] = MOSAIC[lay];
+	return [cols * tw * (lay === 'leaf' ? 0.5 : 1), rows * th * (lay === 'hex' ? 0.75 : 1)];
+}
+
+/**
+ * Mosaic of small pieces: a straight grid, upright hexagons, a 45° chevron (`tw` is the column
+ * width, `th` the vertical pitch) or upright leaves. Each piece takes a random colour from
+ * `colors`, with a slight tone shift, 2 mm grout, soft edges and optional marble veins.
+ */
+function mosaicCanvas(
+	colors: string[],
+	grout: string,
+	tw: number,
+	th: number,
+	lay: Lay,
+	vein?: string
+) {
+	const [cols, rows] = MOSAIC[lay];
+	const [mw, mh] = mosaicSize(tw, th, lay);
+	const px = 1536 / Math.max(mw, mh);
+	const W = Math.round(mw * px),
+		H = Math.round(mh * px);
+	const [c, x] = canvas(W, H);
+	const img = x.createImageData(W, H);
+	const d = img.data,
+		height = new Float32Array(W * H);
+	const pal = colors.map(rgb),
+		g = rgb(grout),
+		ve = vein ? rgb(vein) : null;
+	const { vn, r } = valueNoise(9);
+	const piece = Array.from({ length: cols * rows }, () => ({
+		col: pal[Math.floor(r() * pal.length)],
+		tone: 1 + (r() - 0.5) * 0.07,
+		ox: r() * 90,
+		oy: r() * 90
+	}));
+	const gap = 0.001,
+		bev = 0.0015;
+	// Vertical scale that turns the given piece into a regular hexagon.
+	const ky = tw / 0.866 / th;
+	for (let y = 0; y < H; y++)
+		for (let i = 0; i < W; i++) {
+			const u = ((i + 0.5) / W) * mw,
+				v = ((y + 0.5) / H) * mh;
+			// Distance to the piece's edge, and its column and row.
+			let e = -1,
+				ci = 0,
+				ri = 0;
+			if (lay === 'hex') {
+				const sy = th * 0.75,
+					r0 = Math.floor(v / sy);
+				for (let q = r0; q <= r0 + 1; q++) {
+					const off = q & 1 ? 0.5 : 0;
+					const k = Math.round(u / tw - off);
+					const dx = Math.abs(u - (k + off) * tw),
+						dy = Math.abs(v - q * sy) * ky;
+					const t = tw / 2 - Math.max(dx, dx / 2 + dy * 0.866);
+					if (t > e) ((e = t), (ci = k), (ri = q));
+				}
+			} else if (lay === 'leaf') {
+				// Outlines follow cos², so leaves shifted by half a length fit without gaps.
+				const sx = tw / 2,
+					c0 = Math.floor(u / sx);
+				for (let k = c0; k <= c0 + 1; k++) {
+					const vv = v / th - (k & 1 ? 0.5 : 0);
+					const q = Math.floor(vv),
+						a = Math.PI * (vv - q - 0.5);
+					const slope = (sx * Math.PI * Math.sin(2 * a)) / th;
+					const t = (sx * Math.cos(a) ** 2 - Math.abs(u - k * sx)) / Math.hypot(1, slope);
+					if (t > e) ((e = t), (ci = k), (ri = q));
+				}
+			} else {
+				ci = Math.floor(u / tw);
+				const a = u - ci * tw;
+				const vv = lay === 'chevron' ? v - (ci & 1 ? tw - a : a) : v;
+				ri = Math.floor(vv / th);
+				const b = vv - ri * th;
+				const eb = Math.min(b, th - b) * (lay === 'chevron' ? Math.SQRT1_2 : 1);
+				e = Math.min(a, tw - a, eb);
+			}
+			const p = piece[(((ri % rows) + rows) % rows) * cols + (((ci % cols) + cols) % cols)];
+			const idx = y * W + i,
+				o = idx * 4;
+			const k = p.tone * (1 + (vn(i * 0.03, y * 0.03) - 0.5) * 0.05);
+			const t = Math.min(1, Math.max(0, (e - gap) / bev));
+			height[idx] = e < gap ? 0 : 0.3 + 0.7 * t;
+			let m = 0;
+			if (ve && e >= gap) {
+				// Every piece is cut from a different spot of the marble.
+				const a = p.ox + u * 28,
+					b = p.oy + v * 28;
+				const n = vn(a + vn(a * 2, b * 2) * 1.4, b) - 0.5;
+				m = Math.max(0, 1 - Math.abs(n) / 0.05) * 0.55 + Math.max(0, 1 - Math.abs(n) / 0.25) * 0.15;
+			}
+			for (let q = 0; q < 3; q++) {
+				const col = ve ? p.col[q] * (1 - m) + ve[q] * m : p.col[q];
+				d[o + q] = e < gap ? g[q] : col * k * (0.93 + 0.07 * t);
+			}
+			d[o + 3] = 255;
+		}
+	x.putImageData(img, 0, 0);
+	return { color: c, normal: normalCanvas(height, W, H, 2) };
+}
+
 /**
  * Marble: a soft cloudy base, main veins that wander and branch (drawn along
  * contour lines of warped noise, with a diffuse halo), and fine hairline veins.
@@ -490,6 +604,24 @@ export class MaterialLibrary {
 			case 'tile': {
 				const [tw, th] = d.tile ?? [0.2, 0.2];
 				const grout = d.color2 ?? shade(color, 1.06);
+				const lay: Lay =
+					d.pattern === 'hex' || d.pattern === 'chevron' || d.pattern === 'leaf'
+						? d.pattern
+						: 'grid';
+				if (lay !== 'grid' || d.colors?.length) {
+					const cols = d.colors?.length ? d.colors : [color];
+					const vein = d.vein || undefined;
+					const t = this.pair(`mosaic:${cols.join()}:${grout}:${tw}:${th}:${lay}:${vein}`, () =>
+						mosaicCanvas(cols, grout, tw, th, lay, vein)
+					);
+					m.map = t.map;
+					m.normalMap = t.normal;
+					const [mw, mh] = mosaicSize(tw, th, lay);
+					for (const x of [t.map, t.normal]) x?.repeat.set(1 / mw, 1 / mh);
+					m.color.set('#ffffff');
+					m.roughness = 0.45;
+					break;
+				}
 				const t = this.pair(`tile:${color}:${grout}:${(tw / th).toFixed(3)}`, () =>
 					tileCanvas(color, grout, tw / th)
 				);

@@ -133,7 +133,10 @@
           "enum": [
             "plain",
             "knit",
-            "squares"
+            "squares",
+            "hex",
+            "chevron",
+            "leaf"
           ]
         },
         "src": {
@@ -174,6 +177,17 @@
         "copy": {
           "type": "string",
           "description": "Borrow another material's look by id (e.g. a sticker in the worktop's pattern). Empty string: none."
+        },
+        "colors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Tiles only: colours mixed at random between pieces (mosaics). Empty list: use color."
+        },
+        "vein": {
+          "type": "string",
+          "description": "Mosaic tiles only: colour of marble veins. Empty string: none."
         }
       }
     },
