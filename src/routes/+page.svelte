@@ -38,6 +38,7 @@
 	let cutaway = $state(true);
 	let quality = $state(true);
 	let showCodes = $state(false);
+	let panel = $state(true);
 	const TABS = ['options', 'design', 'models'] as const;
 	let tab = $state<(typeof TABS)[number]>('options');
 	let ready = $state(false);
@@ -255,6 +256,14 @@
 		return `background: ${col}`;
 	}
 
+	/** Collapses or restores the side panel; overview cameras are refitted to the new shape. */
+	function togglePanel() {
+		panel = !panel;
+		if (views.find((v) => v.id === current)?.interior) return;
+		// Wait until the canvas has its new size.
+		setTimeout(() => engine?.setView(current), 80);
+	}
+
 	function setView(id: string) {
 		engine?.setView(id);
 		current = id;
@@ -338,7 +347,7 @@
 	<title>Roomframe</title>
 </svelte:head>
 
-<main class="app" class:dragging>
+<main class="app" class:dragging class:full={!panel}>
 	<section class="stage" bind:this={stage} aria-label="3D view">
 		{#if ready && !failed}
 			<div class="bar top">
@@ -381,6 +390,14 @@
 				</div>
 			</div>
 		{/if}
+		<button
+			class="toggle"
+			aria-expanded={panel}
+			aria-controls="panel"
+			onclick={togglePanel}
+		>
+			{panel ? t('panelHide') : t('panelShow')}
+		</button>
 		{#if failed}
 			<p class="overlay">{t('noWebgl')}</p>
 		{:else if !ready}
@@ -391,7 +408,7 @@
 		{/if}
 	</section>
 
-	<aside>
+	<aside id="panel">
 		<header>
 			<div>
 				<h1>Roomframe</h1>
@@ -608,6 +625,24 @@
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) 400px;
 		height: 100dvh;
+	}
+	/* Collapsed panel: the 3D view takes the whole window. */
+	.app.full {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.app.full aside {
+		display: none;
+	}
+	.toggle {
+		position: absolute;
+		right: 10px;
+		bottom: calc(10px + env(safe-area-inset-bottom));
+		z-index: 3;
+		padding: 0 16px;
+		border-color: var(--line);
+		border-radius: 999px;
+		background: var(--bg);
+		font-weight: 600;
 	}
 	.stage {
 		position: relative;
@@ -972,6 +1007,10 @@
 			height: 52dvh;
 			z-index: 5;
 			border-bottom: 1px solid var(--line);
+		}
+		.app.full .stage {
+			height: 100dvh;
+			border-bottom: 0;
 		}
 		.bar.top {
 			flex-direction: column;
