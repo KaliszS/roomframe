@@ -211,6 +211,10 @@ export interface DesignObject {
 	type: string;
 	/** Id that options can point at to change this object. */
 	id?: string;
+	/** Id of an object this one moves and turns with, e.g. chairs with their table. */
+	with?: string;
+	/** Leave the object out of the scene (options can bring it back). */
+	hidden?: boolean;
 	/** Optional name, shown in the models list. */
 	name?: string;
 	x: number;
@@ -246,6 +250,8 @@ export interface OptionChoice {
 	set: MaterialDef;
 	/** Properties merged into the target object(s), e.g. another table style and size. */
 	props?: Partial<DesignObject>;
+	/** Changes to several objects at once, by object id, e.g. a whole furniture layout. */
+	objects?: Record<string, Partial<DesignObject>>;
 	/** Swatch colour; defaults to `set.color`. */
 	swatch?: string;
 	/** Manufacturer's colour code, e.g. `K023 SU`. Shown on demand. */

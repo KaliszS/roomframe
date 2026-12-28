@@ -681,7 +681,9 @@
             "bottles",
             "box",
             "model",
-            "utensils"
+            "utensils",
+            "island",
+            "stool"
           ]
         },
         "name": {
@@ -757,6 +759,19 @@
         "id": {
           "type": "string",
           "description": "Id that options can point at to change this object."
+        },
+        "with": {
+          "type": "string",
+          "description": "Id of an object this one moves and turns with, e.g. chairs with their table."
+        },
+        "hidden": {
+          "type": "boolean",
+          "description": "Leave the object out of the scene (options can bring it back)."
+        },
+        "overhang": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Islands only: worktop overhang for stools, in metres."
         }
       }
     },
@@ -847,6 +862,13 @@
               "props": {
                 "type": "object",
                 "description": "Properties merged into the target object(s), e.g. another table style and size."
+              },
+              "objects": {
+                "type": "object",
+                "description": "Changes to several objects at once, by object id, e.g. a whole furniture layout.",
+                "additionalProperties": {
+                  "type": "object"
+                }
               }
             }
           }

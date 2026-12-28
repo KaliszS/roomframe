@@ -10,6 +10,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import type { Design, DesignObject, MaterialDef, Text } from '../schema/types';
 import { tr } from '../schema/validate';
 import { CATALOG, type CatalogContext } from './catalog';
+import { type EditState, FurnitureEditor } from './edit';
 import { buildKitchen } from './kitchen';
 import { MaterialLibrary } from './materials';
 import { box, disposeTree, offsetUV, pbox, rng, scaleUV, V, w3 } from './util';
@@ -47,6 +48,8 @@ interface Wall {
 export interface EngineOptions {
 	onWarning?: (msg: string) => void;
 	onViewChange?: (id: string) => void;
+	/** Selection and state of the furniture editor. */
+	onEdit?: (state: EditState) => void;
 }
 
 const reducedMotion = () =>
@@ -112,6 +115,8 @@ export class Engine {
 	private ground!: THREE.Mesh;
 	private caster?: THREE.Mesh;
 	private small: boolean;
+	/** Moves, turns, adds and removes furniture. */
+	readonly editor: FurnitureEditor;
 
 	constructor(
 		private el: HTMLElement,
@@ -191,6 +196,33 @@ export class Engine {
 		// Affordable everywhere: the full-quality frame is drawn only once the camera stops.
 		this.highQuality = true;
 
+		this.editor = new FurnitureEditor({
+			el,
+			canvas: this.renderer.domElement,
+			camera: this.camera,
+			design: () => this.design,
+			node: (i) => this.objectNodes[i],
+			place: (i) => this.placeObject(this.objectNodes[i], this.design.objects![i]),
+			rebuild: (i) => this.updateObject(i, {}),
+			rebuildAll: () => {
+				this.objectNodes.forEach((_, i) => this.removeNode(i));
+				this.objectNodes = [];
+				this.design.objects?.forEach((o, i) => this.buildObject(o, i));
+			},
+			push: (o) => this.addObject(o),
+			drop: (i) => this.removeObject(i),
+			// Shadows follow a dragged object live, except on small devices, where they catch up after.
+			changed: (dragging) => {
+				this.invalidate(!dragging || !this.small);
+				if (!dragging) this.recapture();
+			},
+			setDragging: (on) => {
+				this.interacting = on;
+				this.lastMove = performance.now();
+			},
+			notify: (s) => this.opts.onEdit?.(s)
+		});
+		this.scene.add(this.editor.overlay);
 		this.renderer.domElement.addEventListener('dblclick', this.onDoubleClick);
 		this.ro = new ResizeObserver(() => this.resize());
 
@@ -238,6 +270,7 @@ export class Engine {
 		this.sun.shadow.camera.updateProjectionMatrix();
 		const mode = this.viewsMap[this.mode] ? this.mode : 'orbit';
 		this.setView(mode, true);
+		this.editor.reset();
 		this.invalidate(true);
 		this.captureRoom();
 	}
@@ -350,6 +383,13 @@ export class Engine {
 		this.recapture();
 	}
 
+	/** Turns furniture editing on or off. */
+	setEditing(on: boolean) {
+		this.editor.setActive(on);
+		this.applyLabels(this.showDims && !this.inside);
+		this.dirty = true;
+	}
+
 	object(id: string): DesignObject | undefined {
 		return this.design.objects?.find((o) => o.id === id);
 	}
@@ -434,6 +474,7 @@ export class Engine {
 	}
 
 	dispose() {
+		this.editor.dispose();
 		this.renderer.setAnimationLoop(null);
 		this.ro.disconnect();
 		this.renderer.domElement.removeEventListener('dblclick', this.onDoubleClick);
@@ -482,7 +523,9 @@ export class Engine {
 	private buildObject(o: DesignObject, i: number) {
 		const g = new THREE.Group();
 		const fn = CATALOG[o.type];
-		if (!fn) this.opts.onWarning?.(`Unknown object type "${o.type}"`);
+		if (o.hidden) {
+			// Nothing to build; an empty group keeps the indices aligned.
+		} else if (!fn) this.opts.onWarning?.(`Unknown object type "${o.type}"`);
 		else {
 			const c = this.ctx();
 			c.rnd = rng(7 + i * 31);
@@ -864,12 +907,14 @@ export class Engine {
 		if (this.ceiling) this.ceiling.visible = true;
 		const dims = this.dims.visible;
 		this.dims.visible = false;
+		this.editor.overlay.visible = false;
 		this.ground.visible = false;
 		this.scene.environment = this.studioEnv;
 		this.scene.environmentIntensity = 0.55;
 		cam.update(this.renderer, this.scene);
 		this.ground.visible = true;
 		this.dims.visible = dims;
+		this.editor.overlay.visible = true;
 		if (this.ceiling) this.ceiling.visible = ceil;
 		this.walls.forEach((w, i) => this.fade(w.mats, fades[i]));
 		for (const c of this.corners)
@@ -941,7 +986,9 @@ export class Engine {
 
 	// ---------- camera & frame ----------
 
-	private applyLabels(on: boolean) {
+	private applyLabels(show: boolean) {
+		// Live clearances replace the fixed dimensions while furniture is being moved.
+		const on = show && !this.editor.active;
 		this.dirty = true;
 		this.dims.visible = on;
 		for (const l of this.labels) {
@@ -985,7 +1032,7 @@ export class Engine {
 	}
 
 	private onDoubleClick = (e: MouseEvent) => {
-		if (!this.floor) return;
+		if (!this.floor || this.editor.active) return;
 		const r = this.renderer.domElement.getBoundingClientRect();
 		const ndc = new THREE.Vector2(
 			((e.clientX - r.left) / r.width) * 2 - 1,
@@ -1090,3 +1137,4 @@ export class Engine {
 
 export { validateDesign, DesignError, tr } from '../schema/validate';
 export type * from '../schema/types';
+export { ADDABLE, OBJECT_NAMES, type EditState } from './edit';

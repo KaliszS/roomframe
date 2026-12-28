@@ -1,11 +1,19 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { asset } from '$app/paths';
-	import { DesignError, Engine, tr, validateDesign } from '#lib/engine/index.ts';
+	import {
+		ADDABLE,
+		DesignError,
+		Engine,
+		OBJECT_NAMES,
+		tr,
+		validateDesign
+	} from '#lib/engine/index.ts';
 	import type {
 		Design,
 		DesignObject,
 		DesignOption,
+		EditState,
 		MaterialDef,
 		OptionChoice,
 		RoomStats,
@@ -39,6 +47,8 @@
 	let quality = $state(true);
 	let showCodes = $state(false);
 	let panel = $state(true);
+	let editing = $state(false);
+	let edit = $state<EditState | null>(null);
 	const TABS = ['options', 'design', 'models'] as const;
 	let tab = $state<(typeof TABS)[number]>('options');
 	let ready = $state(false);
@@ -210,6 +220,7 @@
 		return Object.entries(set).every(([k, v]) => {
 			const cur = (def as Record<string, unknown>)[k];
 			if (k === 'hidden') return !!cur === !!v;
+			if (k === 'z' || k === 'rot') return (cur ?? 0) === v;
 			return JSON.stringify(cur) === JSON.stringify(v);
 		});
 	}
@@ -220,7 +231,10 @@
 		return o.choices.findIndex(
 			(c) =>
 				(!targets(o).length || matches(def, c.set)) &&
-				(!o.object || matches(obj as MaterialDef | undefined, (c.props ?? {}) as MaterialDef))
+				(!o.object || matches(obj as MaterialDef | undefined, (c.props ?? {}) as MaterialDef)) &&
+				Object.entries(c.objects ?? {}).every(([id, p]) =>
+					matches(engine?.object(id) as MaterialDef | undefined, p as MaterialDef)
+				)
 		);
 	}
 	function currentColor(o: DesignOption) {
@@ -228,6 +242,9 @@
 		return engine?.material(targets(o)[0])?.color?.slice(0, 7) ?? '#cccccc';
 	}
 	function choose(o: DesignOption, c: OptionChoice) {
+		if (c.objects || c.props) engine?.editor.remember();
+		for (const [id, p] of Object.entries(c.objects ?? {}))
+			engine?.setObject(id, structuredClone($state.snapshot(p)));
 		for (const id of targets(o)) engine?.setMaterial(id, c.set);
 		if (c.props && o.object)
 			for (const id of [o.object].flat())
@@ -276,6 +293,16 @@
 		setTimeout(() => engine?.setView(current), 80);
 	}
 
+	function toggleEdit() {
+		editing = !editing;
+		engine?.setEditing(editing);
+	}
+	/** Runs an editor action, then refreshes everything that depends on the furniture. */
+	function doEdit(fn: (e: Engine['editor']) => void) {
+		if (engine) fn(engine.editor);
+		refreshModels();
+	}
+
 	function setView(id: string) {
 		engine?.setView(id);
 		current = id;
@@ -317,7 +344,11 @@
 		try {
 			engine = new Engine(stage, {
 				onWarning: (m) => (status = m),
-				onViewChange: (id) => (current = id)
+				onViewChange: (id) => (current = id),
+				onEdit: (s) => {
+					edit = s;
+					matTick++;
+				}
 			});
 		} catch {
 			failed = true;
@@ -402,6 +433,67 @@
 				</div>
 			</div>
 		{/if}
+		{#if ready && !failed}
+			<div class="edit">
+				{#if editing && !edit?.dragging}
+					<div class="ebox" class:bad={edit?.collides} role="group" aria-label={t('furniture')}>
+						{#if edit && edit.index >= 0}
+							<strong>{tr(edit.name, lang)}</strong>
+							<label>
+								{t('rotation')}
+								<input
+									type="number"
+									step="15"
+									value={edit.rot}
+									onchange={(e) => doEdit((d) => d.rotateTo(e.currentTarget.valueAsNumber))}
+								/>°
+							</label>
+							<button onclick={() => doEdit((d) => d.rotateBy(90))}>↻ 90°</button>
+							{#if edit.resizable}
+								{#each ['w', 'd'] as const as k (k)}
+									<label>
+										{t(k === 'w' ? 'width' : 'depth')}
+										<input
+											type="number"
+											min="20"
+											max="600"
+											step="5"
+											value={Math.round((edit[k] ?? 0) * 100)}
+											onchange={(e) =>
+												doEdit((d) => d.resize(k, e.currentTarget.valueAsNumber / 100))}
+										/> cm
+									</label>
+								{/each}
+							{/if}
+							<button onclick={() => doEdit((d) => d.duplicate())}>{t('duplicate')}</button>
+							<button onclick={() => doEdit((d) => d.remove())}>{t('remove')}</button>
+							{#if edit.collides}<span class="warn">{t('collides')}</span>{/if}
+						{:else}
+							<span>{t('editHint')}</span>
+							<select
+								aria-label={t('addFurniture')}
+								onchange={(e) => {
+									const o = ADDABLE[+e.currentTarget.value];
+									e.currentTarget.value = '';
+									if (o) doEdit((d) => d.add(o));
+								}}
+							>
+								<option value="">{t('addFurniture')}</option>
+								{#each ADDABLE as a, i (i)}
+									<option value={i}>{tr(OBJECT_NAMES[a.type ?? ''], lang)}</option>
+								{/each}
+							</select>
+						{/if}
+						<button disabled={!edit?.canUndo} onclick={() => doEdit((d) => d.undo())}>
+							{t('undo')}
+						</button>
+					</div>
+				{/if}
+				<button class="pill" class:on={editing} aria-pressed={editing} onclick={toggleEdit}>
+					{editing ? t('editDone') : t('editStart')}
+				</button>
+			</div>
+		{/if}
 		<button class="toggle" aria-expanded={panel} aria-controls="panel" onclick={togglePanel}>
 			{panel ? t('panelHide') : t('panelShow')}
 		</button>
@@ -460,7 +552,11 @@
 						<div class="ohead">
 							<h2>{tr(o.label, lang)}</h2>
 							<p>
-								<strong>{sel >= 0 ? choiceName(o.choices[sel]) : t('custom')}</strong>
+								<strong>
+									{sel >= 0
+										? choiceName(o.choices[sel])
+										: t(targets(o).length ? 'custom' : 'customLayout')}
+								</strong>
 								{#if sel >= 0 && choiceSub(o.choices[sel])}<span>
 										{choiceSub(o.choices[sel])}
 									</span>{/if}
@@ -639,6 +735,76 @@
 	}
 	.app.full aside {
 		display: none;
+	}
+	.edit {
+		position: absolute;
+		left: 10px;
+		right: 10px;
+		bottom: calc(10px + env(safe-area-inset-bottom));
+		z-index: 3;
+		display: grid;
+		gap: 8px;
+		justify-items: start;
+		pointer-events: none;
+	}
+	.edit > * {
+		pointer-events: auto;
+	}
+	.pill {
+		padding: 0 16px;
+		border-color: var(--line);
+		border-radius: 999px;
+		background: var(--bg);
+		font-weight: 600;
+	}
+	.pill.on {
+		background: var(--accent);
+		border-color: #111;
+		color: #111;
+	}
+	.ebox {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px 10px;
+		align-items: center;
+		max-width: 100%;
+		padding: 8px 10px;
+		background: var(--bg);
+		border: 1px solid var(--line);
+		border-radius: 10px;
+		font-size: 14px;
+	}
+	.ebox.bad {
+		border-color: #e5341d;
+	}
+	.ebox .warn {
+		color: #c22a16;
+		font-weight: 600;
+	}
+	.ebox label {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+	}
+	.ebox input,
+	.ebox select {
+		min-height: 38px;
+		font: inherit;
+		/* 16px keeps iOS from zooming in on focus. */
+		font-size: 16px;
+		padding: 0 6px;
+		border: 1px solid var(--line);
+		border-radius: 3px;
+		background: var(--bg);
+		color: var(--ink);
+	}
+	.ebox input {
+		width: 62px;
+	}
+	.ebox button {
+		min-height: 38px;
+		font-size: 14px;
+		border-color: var(--line);
 	}
 	.toggle {
 		position: absolute;

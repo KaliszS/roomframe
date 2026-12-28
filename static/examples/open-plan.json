@@ -337,7 +337,7 @@
       }
     },
     {
-      "type": "table",
+      "type": "table", "id": "table",
       "x": 1.9,
       "y": 1.75,
       "w": 1.6,
@@ -347,7 +347,7 @@
       }
     },
     {
-      "type": "chair",
+      "type": "chair", "with": "table",
       "x": 1.5,
       "y": 1.1,
       "rot": 0,
@@ -357,7 +357,7 @@
       }
     },
     {
-      "type": "chair",
+      "type": "chair", "with": "table",
       "x": 2.3,
       "y": 1.1,
       "rot": 0,
@@ -367,7 +367,7 @@
       }
     },
     {
-      "type": "chair",
+      "type": "chair", "with": "table",
       "x": 1.5,
       "y": 2.4,
       "rot": 180,
@@ -377,7 +377,7 @@
       }
     },
     {
-      "type": "chair",
+      "type": "chair", "with": "table",
       "x": 2.3,
       "y": 2.4,
       "rot": 180,
@@ -387,7 +387,7 @@
       }
     },
     {
-      "type": "pendant",
+      "type": "pendant", "with": "table",
       "style": "globes",
       "x": 1.9,
       "y": 1.75
