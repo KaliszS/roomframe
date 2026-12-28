@@ -131,9 +131,23 @@ export interface Room {
 }
 
 export type BaseModuleType =
-	'door' | 'drawers' | 'oven' | 'sink' | 'dishwasher' | 'blind' | 'gap' | 'tall';
+	'door' | 'drawers' | 'oven' | 'sink' | 'dishwasher' | 'blind' | 'gap' | 'tall' | 'fridge';
+
+/** Free-standing fridge; the unit around it adapts, so no gaps are left. Sizes in metres. */
+export interface FridgeSpec {
+	w: number;
+	h: number;
+	d: number;
+	/** `quad`: four doors; `french`: two doors above two drawers. */
+	style?: 'quad' | 'french';
+	finish?: 'matte' | 'glass';
+}
 
 export interface BaseModule {
+	/** Id that options can point at to change this module. */
+	id?: string;
+	/** Fridge modules only; `w` of the module includes the side panels. */
+	fridge?: FridgeSpec;
 	w: number;
 	type?: BaseModuleType;
 	/** Number of doors (door, sink). */
@@ -157,8 +171,16 @@ export interface BaseModule {
 }
 
 export interface UpperModule {
+	/** Id that options can point at to change this module. */
+	id?: string;
 	w: number;
-	type?: 'door' | 'hood' | 'gap';
+	/** `hood`: slim hood under a cabinet; `wallhood`: free-hanging hood; `shelf`: open shelf. */
+	type?: 'door' | 'hood' | 'wallhood' | 'shelf' | 'gap';
+	/** Wall hoods only: shape and size in metres. */
+	style?: 'cylinder' | 'ellipse';
+	hoodW?: number;
+	hoodH?: number;
+	hoodD?: number;
 }
 
 export interface KitchenRun {
@@ -201,6 +223,8 @@ export interface Kitchen {
 		upperFronts?: MaterialRef;
 		/** Fronts of tall units (e.g. a built-in fridge); defaults to `fronts`. */
 		tallFronts?: MaterialRef;
+		/** Open shelves; defaults to `upperFronts`. */
+		shelf?: MaterialRef;
 		/** Panel in front of a slim hood (usually like the fronts); hide it to show the hood. */
 		hoodCover?: MaterialRef;
 	};
@@ -213,6 +237,8 @@ export interface DesignObject {
 	id?: string;
 	/** Id of an object this one moves and turns with, e.g. chairs with their table. */
 	with?: string;
+	/** `back`: `x`, `y` mark the middle of the back edge instead of the centre. */
+	align?: 'center' | 'back';
 	/** Leave the object out of the scene (options can bring it back). */
 	hidden?: boolean;
 	/** Optional name, shown in the models list. */
@@ -250,6 +276,8 @@ export interface OptionChoice {
 	set: MaterialDef;
 	/** Properties merged into the target object(s), e.g. another table style and size. */
 	props?: Partial<DesignObject>;
+	/** Changes to kitchen modules, by module id, e.g. another fridge or hood. */
+	modules?: Record<string, Partial<BaseModule> & Partial<UpperModule>>;
 	/** Changes to several objects at once, by object id, e.g. a whole furniture layout. */
 	objects?: Record<string, Partial<DesignObject>>;
 	/** Swatch colour; defaults to `set.color`. */

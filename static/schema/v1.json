@@ -509,6 +509,10 @@
             "tallFronts": {
               "$ref": "#/$defs/materialRef",
               "description": "Fronts of tall units such as a built-in fridge; defaults to fronts."
+            },
+            "shelf": {
+              "$ref": "#/$defs/materialRef",
+              "description": "Open shelves; defaults to upperFronts."
             }
           }
         },
@@ -557,7 +561,8 @@
                         "dishwasher",
                         "blind",
                         "gap",
-                        "tall"
+                        "tall",
+                        "fridge"
                       ]
                     },
                     "doors": {
@@ -602,6 +607,42 @@
                         "end"
                       ],
                       "default": "center"
+                    },
+                    "id": {
+                      "type": "string",
+                      "description": "Id that options can point at to change this module."
+                    },
+                    "fridge": {
+                      "type": "object",
+                      "description": "Free-standing fridge; the unit around it adapts, so no gaps are left.",
+                      "required": [
+                        "w",
+                        "h",
+                        "d"
+                      ],
+                      "properties": {
+                        "w": {
+                          "type": "number"
+                        },
+                        "h": {
+                          "type": "number"
+                        },
+                        "d": {
+                          "type": "number"
+                        },
+                        "style": {
+                          "enum": [
+                            "quad",
+                            "french"
+                          ]
+                        },
+                        "finish": {
+                          "enum": [
+                            "matte",
+                            "glass"
+                          ]
+                        }
+                      }
                     }
                   }
                 }
@@ -627,8 +668,29 @@
                           "enum": [
                             "door",
                             "hood",
-                            "gap"
+                            "gap",
+                            "wallhood",
+                            "shelf"
                           ]
+                        },
+                        "id": {
+                          "type": "string",
+                          "description": "Id that options can point at to change this module."
+                        },
+                        "style": {
+                          "enum": [
+                            "cylinder",
+                            "ellipse"
+                          ]
+                        },
+                        "hoodW": {
+                          "type": "number"
+                        },
+                        "hoodH": {
+                          "type": "number"
+                        },
+                        "hoodD": {
+                          "type": "number"
                         }
                       }
                     }
@@ -772,6 +834,53 @@
           "type": "number",
           "minimum": 0,
           "description": "Islands only: worktop overhang for stools, in metres."
+        },
+        "align": {
+          "enum": [
+            "center",
+            "back"
+          ],
+          "description": "back: x, y mark the middle of the back edge instead of the centre."
+        },
+        "seatHeight": {
+          "type": "number",
+          "description": "Soft sofas: seat height."
+        },
+        "armWidth": {
+          "type": "number",
+          "description": "Soft sofas: armrest width."
+        },
+        "armHeight": {
+          "type": "number",
+          "description": "Soft sofas: armrest height."
+        },
+        "chaiseW": {
+          "type": "number",
+          "description": "Soft sofas: width of the chaise."
+        },
+        "chaiseD": {
+          "type": "number",
+          "description": "Soft sofas: full depth at the chaise."
+        },
+        "channels": {
+          "type": "integer",
+          "description": "Soft sofas: number of puffy seat rolls; 0 for a smooth seat."
+        },
+        "chaise": {
+          "enum": [
+            "",
+            "left",
+            "right"
+          ],
+          "description": "Soft sofas: side of the chaise, as seen when facing the sofa."
+        },
+        "accents": {
+          "enum": [
+            "",
+            "balls",
+            "pillows"
+          ],
+          "description": "Soft sofas: small decorative cushions."
         }
       }
     },
@@ -866,6 +975,13 @@
               "objects": {
                 "type": "object",
                 "description": "Changes to several objects at once, by object id, e.g. a whole furniture layout.",
+                "additionalProperties": {
+                  "type": "object"
+                }
+              },
+              "modules": {
+                "type": "object",
+                "description": "Changes to kitchen modules, by module id, e.g. another fridge or hood.",
                 "additionalProperties": {
                   "type": "object"
                 }

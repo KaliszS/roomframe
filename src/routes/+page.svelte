@@ -232,6 +232,9 @@
 			(c) =>
 				(!targets(o).length || matches(def, c.set)) &&
 				(!o.object || matches(obj as MaterialDef | undefined, (c.props ?? {}) as MaterialDef)) &&
+				Object.entries(c.modules ?? {}).every(([id, p]) =>
+					matches(engine?.module(id) as MaterialDef | undefined, p as MaterialDef)
+				) &&
 				Object.entries(c.objects ?? {}).every(([id, p]) =>
 					matches(engine?.object(id) as MaterialDef | undefined, p as MaterialDef)
 				)
@@ -243,6 +246,7 @@
 	}
 	function choose(o: DesignOption, c: OptionChoice) {
 		if (c.objects || c.props) engine?.editor.remember();
+		if (c.modules) engine?.setModules(structuredClone($state.snapshot(c.modules)));
 		for (const [id, p] of Object.entries(c.objects ?? {}))
 			engine?.setObject(id, structuredClone($state.snapshot(p)));
 		for (const id of targets(o)) engine?.setMaterial(id, c.set);

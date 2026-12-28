@@ -115,6 +115,7 @@ export class Engine {
 	private ground!: THREE.Mesh;
 	private caster?: THREE.Mesh;
 	private small: boolean;
+	private kitchenNode?: THREE.Group;
 	/** Moves, turns, adds and removes furniture. */
 	readonly editor: FurnitureEditor;
 
@@ -250,7 +251,8 @@ export class Engine {
 			T = room.wallThickness ?? 0.14,
 			P = room.outline;
 		this.buildShell(H, T, P);
-		if (this.design.kitchen) buildKitchen(this.design.kitchen, this.lib, this.world);
+		this.kitchenNode = undefined;
+		this.rebuildKitchen();
 		this.world.add(this.objectsGroup);
 		this.design.objects?.forEach((o, i) => this.buildObject(o, i));
 		this.buildDims(H, T, P);
@@ -380,6 +382,34 @@ export class Engine {
 		(this.design.objects ?? []).forEach((o, i) => {
 			if (o.id === id) this.updateObject(i, props);
 		});
+		this.recapture();
+	}
+
+	private rebuildKitchen() {
+		if (this.kitchenNode) {
+			disposeTree(this.kitchenNode, this.lib.owned());
+			this.kitchenNode.removeFromParent();
+		}
+		if (this.design.kitchen)
+			this.kitchenNode = buildKitchen(this.design.kitchen, this.lib, this.world);
+	}
+
+	/** Finds a kitchen module by its id. */
+	module(id: string) {
+		return this.design.kitchen?.runs
+			.flatMap((r) => [...(r.base ?? []), ...(r.upper?.modules ?? [])])
+			.find((x) => x.id === id);
+	}
+
+	/** Merges changes into kitchen modules, by id, and rebuilds the kitchen once. */
+	setModules(changes: Record<string, object>) {
+		for (const [id, patch] of Object.entries(changes)) {
+			const mod = this.module(id);
+			if (mod) Object.assign(mod, patch);
+		}
+		this.rebuildKitchen();
+		this.editor.refreshFixed();
+		this.invalidate(true);
 		this.recapture();
 	}
 
@@ -535,6 +565,7 @@ export class Engine {
 				this.opts.onWarning?.(`Could not build "${o.type}": ${(e as Error).message}`);
 			}
 		}
+		if (o.align === 'back') for (const x of g.children) x.position.z -= (o.d ?? 0) / 2;
 		// Small ceiling fixtures would throw unrealistic hard shadows across the cabinets.
 		if (o.type === 'trackLight')
 			g.traverse((m) => {

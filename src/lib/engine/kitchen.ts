@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { buildFridge, buildHood } from './appliances';
 import type { Kitchen } from '../schema/types';
 import type { MaterialLibrary } from './materials';
 import { add, canvas, cyl, pbox, offsetUV, scaleUV, swapUV, w3 } from './util';
@@ -52,6 +53,7 @@ export function buildKitchen(k: Kitchen, lib: MaterialLibrary, parent: THREE.Obj
 	// Wall units and tall units may have their own fronts; both default to the base fronts.
 	const KFU = m.upperFronts ? lib.get(m.upperFronts) : KF;
 	const KFT = m.tallFronts ? lib.get(m.tallFronts) : KF;
+	const SH = m.shelf ? lib.get(m.shelf) : KFU;
 	const KC = m.carcass ? lib.get(m.carcass) : lib.derive(frontsRef, 0.93);
 	const KP = m.plinth ? lib.get(m.plinth) : lib.derive(frontsRef, 0.7);
 	const KT = lib.get(m.worktop, '#d6d3cd');
@@ -127,6 +129,14 @@ export function buildKitchen(k: Kitchen, lib: MaterialLibrary, parent: THREE.Obj
 		};
 		const pt = (s: number, t: number, h: number) =>
 			w3(sx + ax * s + ix * t, sy + ay * s + iy * t, h);
+		/** Local frame at a point on the wall: x to the right of someone facing it, z into the room. */
+		const frame = (s: number, h: number) => {
+			const f = new THREE.Group();
+			f.position.copy(pt(s, 0, h));
+			f.rotation.y = Math.atan2(ix, -iy);
+			kit.add(f);
+			return f;
+		};
 		const intoAxis = (c: THREE.Mesh) => {
 			if (alongX) c.rotation.x = Math.PI / 2;
 			else c.rotation.z = Math.PI / 2;
@@ -167,11 +177,31 @@ export function buildKitchen(k: Kitchen, lib: MaterialLibrary, parent: THREE.Obj
 				sm = (s0 + s1) / 2,
 				type = mod.type ?? 'door';
 			s = s1;
-			if (type !== 'tall') {
+			if (type !== 'tall' && type !== 'fridge') {
 				bs0 = Math.min(bs0, s0);
 				bs1 = Math.max(bs1, s1);
 			}
 			if (type === 'gap') continue;
+			if (type === 'fridge') {
+				const f = mod.fridge ?? { w: w - 0.044, h: 1.85, d: 0.6 };
+				// Side panels take up whatever the fridge leaves free, so there is no gap beside it.
+				const side = Math.max(0.012, (w - f.w) / 2 - 0.003),
+					top = Math.min(TH, f.h + 0.006);
+				for (const [a, b] of [
+					[s0, s0 + side],
+					[s1 - side, s1]
+				])
+					rr(a, b, 0, KD + 0.019, 0, TH, KFT, 0.0025, 'front');
+				buildFridge(frame(sm, 0), f, lib);
+				if (TH - top > 0.05) {
+					const a = s0 + side,
+						b = s1 - side;
+					rb(a, b, 0, KD, top, TH, KC);
+					front(a, sm, top, TH, 'b', { mat: KFT });
+					front(sm, b, top, TH, 'b', { mat: KFT });
+				}
+				continue;
+			}
 			if (type === 'tall') {
 				rb(s0, s1, 0, KD, PL, TH, KC);
 				rb(s0, s1, 0, KD - 0.05, 0, PL, KP);
@@ -281,11 +311,25 @@ export function buildKitchen(k: Kitchen, lib: MaterialLibrary, parent: THREE.Obj
 			let s2 = run.upper.offset ?? 0;
 			const u0 = s2,
 				drop = style === 'bar' ? 0 : 0.02;
+			/** Open shelves next to each other are drawn as one board. */
+			const shelves: [number, number][] = [];
+			const lit: [number, number][] = [];
 			for (const mod of run.upper.modules ?? []) {
 				const s0 = s2,
 					s1 = s2 + mod.w;
 				s2 = s1;
 				if (mod.type === 'gap') continue;
+				if (mod.type === 'wallhood') {
+					buildHood(frame((s0 + s1) / 2, UB + 0.05), mod, lib);
+					continue;
+				}
+				if (mod.type === 'shelf') {
+					const last = shelves.at(-1);
+					if (last && Math.abs(last[1] - s0) < 1e-6) last[1] = s1;
+					else shelves.push([s0, s1]);
+					continue;
+				}
+				lit.push([s0, s1]);
 				const hood = mod.type === 'hood',
 					HB = UB + 0.08;
 				// The unit above a hood is shorter; the slim hood sits in the space below it.
@@ -327,12 +371,21 @@ export function buildKitchen(k: Kitchen, lib: MaterialLibrary, parent: THREE.Obj
 					);
 				}
 			}
+			for (const [a, b] of shelves) {
+				const board = rr(a, b, 0, 0.24, UB, UB + 0.04, SH, 0.003, true);
+				board.receiveShadow = true;
+			}
 			if (k.led !== false && s2 > u0) {
-				rb(u0 + 0.04, s2 - 0.04, UD - 0.06, UD - 0.04, UB - 0.005, UB, led, false);
+				const LD = shelves.length ? 0.16 : UD - 0.05;
+				if (!shelves.length)
+					rb(u0 + 0.04, s2 - 0.04, UD - 0.06, UD - 0.04, UB - 0.005, UB, led, false);
+				else
+					for (const [a, b] of [...shelves, ...lit])
+						rb(a + 0.04, b - 0.04, LD - 0.01, LD + 0.01, UB - 0.004, UB, led, false);
 				const len = s2 - u0 - 0.1;
 				// Warm strip that washes down the splashback, as real under-cabinet LEDs do.
 				const light = new THREE.RectAreaLight('#ffe9cf', 16, len, 0.06);
-				const p = pt((u0 + s2) / 2, UD - 0.05, UB - 0.008);
+				const p = pt((u0 + s2) / 2, LD, UB - 0.008);
 				light.position.copy(p);
 				light.lookAt(pt((u0 + s2) / 2, 0.1, UB - 0.9));
 				kit.add(light);
