@@ -50,6 +50,8 @@ export interface MaterialDef {
 	colors?: string[];
 	/** Image texture URL (relative, absolute with CORS, or a data URI). */
 	src?: string;
+	/** Images only: real size `[width, height]` in metres of the picture, which then repeats. */
+	size?: Vec2;
 	/** Emissive colour and strength (lamps, LED strips). */
 	emissive?: string;
 	intensity?: number;
@@ -85,6 +87,15 @@ export interface Partition {
 	y0: number;
 	y1: number;
 	height?: number;
+	/** Doors and plain passages, measured along the longer side from its lower coordinate. */
+	doors?: PartitionDoor[];
+}
+export interface PartitionDoor {
+	from: number;
+	to: number;
+	top?: number;
+	type?: 'door' | 'passage';
+	material?: MaterialRef;
 }
 
 /** A covered area on the inner face of a wall, e.g. tiles behind a kitchen. */
@@ -198,6 +209,8 @@ export interface Kitchen {
 
 export interface DesignObject {
 	type: string;
+	/** Id that options can point at to change this object. */
+	id?: string;
 	/** Optional name, shown in the models list. */
 	name?: string;
 	x: number;
@@ -229,8 +242,10 @@ export interface View {
 
 export interface OptionChoice {
 	label: Text;
-	/** Properties merged into the target material(s). */
+	/** Properties merged into the target material(s); `{}` when the choice changes only objects. */
 	set: MaterialDef;
+	/** Properties merged into the target object(s), e.g. another table style and size. */
+	props?: Partial<DesignObject>;
 	/** Swatch colour; defaults to `set.color`. */
 	swatch?: string;
 	/** Manufacturer's colour code, e.g. `K023 SU`. Shown on demand. */
@@ -244,8 +259,10 @@ export interface OptionChoice {
 export interface DesignOption {
 	id: string;
 	label: Text;
-	/** Material id(s) from `materials` that the choices change. */
+	/** Material id(s) from `materials` that the choices change; `[]` for none. */
 	material: string | string[];
+	/** Object id(s) that the choices change through `props`. */
+	object?: string | string[];
 	choices: OptionChoice[];
 	/** Offer a colour picker in addition to the choices. */
 	custom?: boolean;

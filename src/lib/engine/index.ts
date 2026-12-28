@@ -209,6 +209,10 @@ export class Engine {
 			this.design.materials ?? {},
 			this.renderer.capabilities.getMaxAnisotropy()
 		);
+		this.lib.onTexture = () => {
+			this.invalidate();
+			this.recapture();
+		};
 		const room = this.design.room;
 		const H = room.height,
 			T = room.wallThickness ?? 0.14,
@@ -317,9 +321,7 @@ export class Engine {
 	setMaterial(id: string, patch: MaterialDef) {
 		this.lib.set(id, patch);
 		this.invalidate(true);
-		// Refresh reflections once the user stops clicking through options.
-		clearTimeout(this.envTimer);
-		this.envTimer = window.setTimeout(() => this.captureRoom(), 400);
+		this.recapture();
 	}
 
 	material(id: string): MaterialDef | undefined {
@@ -332,6 +334,24 @@ export class Engine {
 		this.buildObject(objects[objects.length - 1], objects.length - 1);
 		this.invalidate(true);
 		return objects.length - 1;
+	}
+
+	/** Refreshes reflections once changes settle. */
+	private recapture() {
+		clearTimeout(this.envTimer);
+		this.envTimer = window.setTimeout(() => this.captureRoom(), 400);
+	}
+
+	/** Merges `props` into every object with this id. */
+	setObject(id: string, props: Partial<DesignObject>) {
+		(this.design.objects ?? []).forEach((o, i) => {
+			if (o.id === id) this.updateObject(i, props);
+		});
+		this.recapture();
+	}
+
+	object(id: string): DesignObject | undefined {
+		return this.design.objects?.find((o) => o.id === id);
 	}
 
 	updateObject(i: number, patch: Partial<DesignObject>) {
@@ -710,8 +730,46 @@ export class Engine {
 				x1 = Math.max(pt.x0, pt.x1),
 				y0 = Math.min(pt.y0, pt.y1),
 				y1 = Math.max(pt.y0, pt.y1);
-			pbox(this.world, x0, x1, y0, y1, 0, pt.height ?? H, wallSolid);
-			pbox(this.world, x0 - 0.015, x1 + 0.015, y0 - 0.015, y1 + 0.015, 0, 0.08, trim);
+			const top = pt.height ?? H,
+				alongX = x1 - x0 >= y1 - y0,
+				o = alongX ? x0 : y0,
+				L = alongX ? x1 - x0 : y1 - y0;
+			// Box between two distances along the partition, `e` thicker on both faces.
+			const part = (
+				a: number,
+				b: number,
+				h0: number,
+				h1: number,
+				m: THREE.Material,
+				e = 0
+			): void => {
+				if (b - a < 0.002 || h1 - h0 < 0.002) return;
+				if (alongX) pbox(this.world, o + a, o + b, y0 - e, y1 + e, h0, h1, m);
+				else pbox(this.world, x0 - e, x1 + e, o + a, o + b, h0, h1, m);
+			};
+			let s = 0;
+			for (const dr of [...(pt.doors ?? [])].sort((p, q) => p.from - q.from)) {
+				const a = Math.max(s, dr.from),
+					b = Math.min(L, dr.to),
+					dt = Math.min(dr.top ?? 2.05, top);
+				if (b - a < 0.1) continue;
+				part(s, a, 0, top, wallSolid);
+				part(s, a, 0, 0.08, trim, 0.015);
+				part(a, b, dt, top, wallSolid);
+				// Frame around the opening, then the leaf with a handle on both sides.
+				part(Math.max(0, a - 0.05), a + 0.02, 0, dt + 0.03, trim, 0.012);
+				part(b - 0.02, Math.min(L, b + 0.05), 0, dt + 0.03, trim, 0.012);
+				part(a + 0.02, b - 0.02, dt - 0.02, dt + 0.03, trim, 0.012);
+				if (dr.type !== 'passage') {
+					const t = (alongX ? y1 - y0 : x1 - x0) / 2;
+					part(a + 0.023, b - 0.023, 0.005, dt - 0.023, lib.get(dr.material, 'white'), 0.02 - t);
+					const hn = lib.get('steel');
+					part(b - 0.17, b - 0.06, 1.02, 1.035, hn, 0.065 - t);
+				}
+				s = b;
+			}
+			part(s, L, 0, top, wallSolid);
+			part(s, L, 0, 0.08, trim, 0.015);
 		}
 	}
 

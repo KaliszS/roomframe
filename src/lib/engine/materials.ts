@@ -415,6 +415,8 @@ export class MaterialLibrary {
 	private clones = new Map<string, Mat[]>();
 	private tex = new Map<string, THREE.Texture>();
 	private loader = new THREE.TextureLoader();
+	/** Called when an image texture has finished loading. */
+	onTexture?: () => void;
 
 	constructor(
 		defs: Record<string, MaterialDef>,
@@ -466,12 +468,21 @@ export class MaterialLibrary {
 		return m;
 	}
 
+	/** Main colour of a definition, following `copy`. */
+	private baseColor(d: MaterialDef | undefined) {
+		return (d?.copy && this.def(d.copy)?.color) || d?.color;
+	}
+
 	/** A solid material whose colour is `ref`'s colour times `k`, updated when `ref` changes. */
 	derive(ref: MaterialRef | undefined, k: number): Mat {
 		const m = new THREE.MeshPhysicalMaterial({ roughness: 0.8 });
 		const id = typeof ref === 'string' && !ref.startsWith('#') ? ref : '';
 		const base =
-			typeof ref === 'string' ? (ref.startsWith('#') ? ref : this.def(ref)?.color) : ref?.color;
+			typeof ref === 'string'
+				? ref.startsWith('#')
+					? ref
+					: this.baseColor(this.def(ref))
+				: ref?.color;
 		m.color.set(shade(base ?? '#cccccc', k));
 		if (id) this.derived.push({ mat: m, from: id, k });
 		return m;
@@ -498,7 +509,7 @@ export class MaterialLibrary {
 		const m = this.mats.get(id);
 		if (m) this.apply(m, next);
 		for (const d of this.derived)
-			if (d.from === id) d.mat.color.set(shade(next.color ?? '#cccccc', d.k));
+			if (d.from === id) d.mat.color.set(shade(this.baseColor(next) ?? '#cccccc', d.k));
 		this.refresh(id);
 		// Materials that copy this one follow it.
 		for (const [k, d] of Object.entries(this.defs))
@@ -673,9 +684,18 @@ export class MaterialLibrary {
 				break;
 			case 'image':
 				if (d.src) {
-					const t = this.tex.get('img:' + d.src) ?? this.loader.load(d.src);
-					t.colorSpace = THREE.SRGBColorSpace;
-					this.tex.set('img:' + d.src, t);
+					const key = `img:${d.size ?? ''}:${d.src}`;
+					let t = this.tex.get(key);
+					if (!t) {
+						t = this.loader.load(d.src, () => this.onTexture?.());
+						t.colorSpace = THREE.SRGBColorSpace;
+						t.anisotropy = this.anisotropy;
+						if (d.size) {
+							t.wrapS = t.wrapT = THREE.RepeatWrapping;
+							t.repeat.set(1 / d.size[0], 1 / d.size[1]);
+						}
+						this.tex.set(key, t);
+					}
 					m.map = t;
 					m.color.set('#ffffff');
 				}

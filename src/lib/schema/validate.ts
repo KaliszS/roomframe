@@ -158,6 +158,12 @@ export function validateDesign(input: unknown): Design {
 					`${p}.material`,
 					`"${String(t)}" is not defined in materials`
 				);
+			for (const t of op.object === undefined ? [] : [op.object].flat())
+				need(
+					((d.objects ?? []) as { id?: string }[]).some((x) => x.id === t),
+					`${p}.object`,
+					`no object has the id "${String(t)}"`
+				);
 			need(Array.isArray(op.choices), `${p}.choices`, 'expected an array');
 		});
 

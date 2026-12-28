@@ -188,6 +188,10 @@
         "vein": {
           "type": "string",
           "description": "Mosaic tiles only: colour of marble veins. Empty string: none."
+        },
+        "size": {
+          "$ref": "#/$defs/vec2",
+          "description": "Images only: real size [width, height] in metres of the picture, which then repeats."
         }
       }
     },
@@ -293,6 +297,37 @@
               },
               "height": {
                 "type": "number"
+              },
+              "doors": {
+                "type": "array",
+                "description": "Doors and passages, measured along the longer side from its lower coordinate.",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "from",
+                    "to"
+                  ],
+                  "properties": {
+                    "from": {
+                      "type": "number"
+                    },
+                    "to": {
+                      "type": "number"
+                    },
+                    "top": {
+                      "type": "number"
+                    },
+                    "type": {
+                      "enum": [
+                        "door",
+                        "passage"
+                      ]
+                    },
+                    "material": {
+                      "$ref": "#/$defs/materialRef"
+                    }
+                  }
+                }
               }
             }
           }
@@ -718,6 +753,10 @@
         "tilt": {
           "type": "number",
           "description": "trackLight: tilt of the spots in radians."
+        },
+        "id": {
+          "type": "string",
+          "description": "Id that options can point at to change this object."
         }
       }
     },
@@ -804,9 +843,27 @@
               "note": {
                 "$ref": "#/$defs/text",
                 "description": "Short note, e.g. acrylic or laminate."
+              },
+              "props": {
+                "type": "object",
+                "description": "Properties merged into the target object(s), e.g. another table style and size."
               }
             }
           }
+        },
+        "object": {
+          "description": "Object id(s) that the choices change through props.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
         }
       }
     }
