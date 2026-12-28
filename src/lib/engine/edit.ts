@@ -214,6 +214,12 @@ export class FurnitureEditor {
 		this.refresh();
 	}
 
+	/** Call after the kitchen changes. */
+	refreshFixed() {
+		this.solid = this.fixedBlocks();
+		this.refresh();
+	}
+
 	get active() {
 		return this.on;
 	}
@@ -252,6 +258,7 @@ export class FurnitureEditor {
 		const o = this.objects()[this.sel];
 		if (!o || !Number.isFinite(deg)) return;
 		this.remember();
+		const was = this.block(this.sel);
 		const next = ((Math.round(deg) % 360) + 360) % 360,
 			by = next - (o.rot ?? 0),
 			a = (by * Math.PI) / 180;
@@ -265,6 +272,14 @@ export class FurnitureEditor {
 			this.host.place(i);
 		}
 		o.rot = next;
+		this.host.place(this.sel);
+		// Turn around the middle, also for objects placed by their back edge.
+		const now = this.block(this.sel);
+		if (was && now) {
+			const [p, q] = [centre(was.pts), centre(now.pts)];
+			o.x += p[0] - q[0];
+			o.y += p[1] - q[1];
+		}
 		this.moveTo([o.x, o.y], [], false);
 		this.host.place(this.sel);
 		this.host.changed(false);
@@ -428,7 +443,8 @@ export class FurnitureEditor {
 				out.push({
 					pts: [at(a, 0), at(b, 0), at(b, D), at(a, D)],
 					lo: 0,
-					hi: m.type === 'tall' ? (k!.tallHeight ?? 2.25) : (k!.height ?? 0.9)
+					hi:
+						m.type === 'tall' || m.type === 'fridge' ? (k!.tallHeight ?? 2.25) : (k!.height ?? 0.9)
 				});
 			}
 		}
@@ -494,7 +510,12 @@ export class FurnitureEditor {
 	private moveTo(p: P2, from: { i: number; x: number; y: number }[], snap = true) {
 		const o = this.objects()[this.sel],
 			P = this.host.design().room.outline as P2[];
-		if (!o || !inside(p, P)) return;
+		if (!o) return;
+		// The object's middle has to stay in the room; its reference point may sit on a wall.
+		const b0 = this.block(this.sel),
+			m0 = b0 ? centre(b0.pts) : ([o.x, o.y] as P2),
+			off: P2 = [m0[0] - o.x, m0[1] - o.y];
+		if (!inside([p[0] + off[0], p[1] + off[1]], P)) return;
 		[o.x, o.y] = p;
 		this.host.place(this.sel);
 		for (let pass = 0; pass < 2; pass++)
@@ -512,7 +533,7 @@ export class FurnitureEditor {
 				const rel = b.pts.map((q): P2 => [q[0] - a[0], q[1] - a[1]]),
 					along = rel.map((q) => dot(q, u));
 				if (Math.max(...along) < 0.02 || Math.min(...along) > L - 0.02) continue;
-				if (dot([o.x - a[0], o.y - a[1]], n) < -0.01) continue;
+				if (dot([o.x + off[0] - a[0], o.y + off[1] - a[1]], n) < -0.01) continue;
 				const gap = Math.min(...rel.map((q) => dot(q, n)));
 				if (gap < 0 || (snap && gap < SNAP)) {
 					o.x -= n[0] * gap;

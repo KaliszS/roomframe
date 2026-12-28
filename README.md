@@ -91,31 +91,71 @@ Text such as names and labels can be a string or a map of languages, e.g. `{ "en
 
 A material reference can be a library id, one of the built-ins (`white`, `black`, `steel`, `brass`, `glass`, `led`…), a `#rrggbb` colour, or an inline definition.
 
+### Fridges, hoods and shelves
+
+Kitchen modules can carry an `id`, and an option choice can change them through `modules`, so a different fridge or hood is one click away. Give every choice the same keys.
+
+```json
+{
+	"id": "fridge",
+	"label": "Fridge",
+	"material": [],
+	"choices": [
+		{
+			"label": "Wide",
+			"set": {},
+			"modules": {
+				"fridge": {
+					"w": 0.84,
+					"fridge": { "w": 0.8, "h": 1.9, "d": 0.65, "style": "quad", "finish": "matte" }
+				},
+				"larder": { "w": 0.36 }
+			}
+		},
+		{
+			"label": "Narrow",
+			"set": {},
+			"modules": {
+				"fridge": {
+					"w": 0.74,
+					"fridge": { "w": 0.7, "h": 1.85, "d": 0.6, "style": "french", "finish": "glass" }
+				},
+				"larder": { "w": 0.46 }
+			}
+		}
+	]
+}
+```
+
+A base module of type `fridge` gets side panels and cupboards above that close every gap between the fridge and `w`. Upper modules can be `door`, `hood` (slim hood under a cabinet), `wallhood` (`style: "cylinder" | "ellipse"`, `hoodW`, `hoodH`, `hoodD`), `shelf` (open shelf in the `shelf` material) or `gap`.
+
 ### Object catalog
 
-| Type                                                 | Size keys                 | Parts (`materials`)                                        |
-| ---------------------------------------------------- | ------------------------- | ---------------------------------------------------------- |
-| `sofa`                                               | `w`, `d`                  | `body`, `cushions` (list), `throw`; `style: "leather"`     |
-| `island`                                             | `w`, `d`, `h`, `overhang` | `fronts`, `worktop`                                        |
-| `stool`                                              | `h`                       | `body`, `legs`                                             |
-| `armchair`                                           | `w`, `d`                  | as `sofa`                                                  |
-| `table`                                              | `w`, `d`, `h`             | `top`, `legs`; `style: "round"`                            |
-| `coffeeTable`                                        | `w`, `d`, `h`             | `top`, `base`                                              |
-| `sideTable`                                          | `r`, `h`                  | `body`                                                     |
-| `chair`                                              | –                         | `body`, `legs`                                             |
-| `bed`                                                | `w`, `d`                  | `frame`, `mattress`, `bedding`, `pillows`                  |
-| `wardrobe`                                           | `w`, `d`, `h`             | `body`, `fronts`, `handles`                                |
-| `lowCabinet`                                         | `w`, `d`, `h`             | `body`, `fronts`, `handles`                                |
-| `displayCabinet`                                     | `w`, `d`, `h`             | `body`, `glass`, `handles`                                 |
-| `rug`                                                | `w`, `d`                  | `body`                                                     |
-| `plant`                                              | `h`                       | `pot`, `leaves`                                            |
-| `painting`                                           | `w`, `h`                  | `art`                                                      |
-| `pendant`                                            | `drop`                    | `metal`, `shade`; `style: "globes" \| "dome" \| "spiral"`  |
-| `floorLamp`                                          | `h`                       | `metal`, `shade`                                           |
-| `trackLight`                                         | `w`, `spots`              | `body`                                                     |
-| `vase`, `bowl`, `herbPot`, `bottles`, `cuttingBoard` | –                         | `body` / `pot`                                             |
-| `box`                                                | `w`, `d`, `h`             | `body`                                                     |
-| `model`                                              | `w`, `d`, `h` or `scale`  | uses the model's own materials; `src` is a URL or data URI |
+| Type                                                 | Size keys                 | Parts (`materials`)                                              |
+| ---------------------------------------------------- | ------------------------- | ---------------------------------------------------------------- |
+| `sofa`                                               | `w`, `d`                  | `body`, `cushions` (list), `throw`; `style: "leather" \| "soft"` |
+| `island`                                             | `w`, `d`, `h`, `overhang` | `fronts`, `worktop`                                              |
+| `stool`                                              | `h`                       | `body`, `legs`                                                   |
+| `armchair`                                           | `w`, `d`                  | as `sofa`                                                        |
+| `table`                                              | `w`, `d`, `h`             | `top`, `legs`; `style: "round"`                                  |
+| `coffeeTable`                                        | `w`, `d`, `h`             | `top`, `base`                                                    |
+| `sideTable`                                          | `r`, `h`                  | `body`                                                           |
+| `chair`                                              | –                         | `body`, `legs`                                                   |
+| `bed`                                                | `w`, `d`                  | `frame`, `mattress`, `bedding`, `pillows`                        |
+| `wardrobe`                                           | `w`, `d`, `h`             | `body`, `fronts`, `handles`                                      |
+| `lowCabinet`                                         | `w`, `d`, `h`             | `body`, `fronts`, `handles`                                      |
+| `displayCabinet`                                     | `w`, `d`, `h`             | `body`, `glass`, `handles`                                       |
+| `rug`                                                | `w`, `d`                  | `body`                                                           |
+| `plant`                                              | `h`                       | `pot`, `leaves`; `style: "trailing"` for a shelf plant           |
+| `painting`                                           | `w`, `h`                  | `art`                                                            |
+| `pendant`                                            | `drop`                    | `metal`, `shade`; `style: "globes" \| "dome" \| "spiral"`        |
+| `floorLamp`                                          | `h`                       | `metal`, `shade`                                                 |
+| `trackLight`                                         | `w`, `spots`              | `body`                                                           |
+| `vase`, `bowl`, `herbPot`, `bottles`, `cuttingBoard` | –                         | `body` / `pot`                                                   |
+| `box`                                                | `w`, `d`, `h`             | `body`                                                           |
+| `model`                                              | `w`, `d`, `h` or `scale`  | uses the model's own materials; `src` is a URL or data URI       |
+
+`style: "soft"` sofas take extra keys: `h`, `seatHeight`, `armWidth`, `armHeight`, `channels` (number of puffy seat rolls, `0` for a smooth seat), `chaise: "left" | "right"` (as seen when facing the sofa) with `chaiseW` and `chaiseD`, and `accents: "balls" | "pillows"`. With `align: "back"`, `x` and `y` mark the middle of an object's back edge, so options can swap sofas of different depths against the same wall.
 
 `rot` is the direction the front of an object faces: `0` = towards +y, `90` = +x, `180` = −y, `270` = −x. Wall-mounted items (paintings) use the point on the wall surface as `x`, `y` and their bottom edge as `z`.
 

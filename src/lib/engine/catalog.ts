@@ -4,6 +4,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { DesignObject, MaterialRef } from '../schema/types';
 import type { MaterialLibrary } from './materials';
+import { softSofa } from './sofa';
 import { add, box, cyl, offsetUV, rbox, scaleUV, swapUV, V } from './util';
 
 export interface CatalogContext {
@@ -247,6 +248,10 @@ export const CATALOG: Record<string, Builder> = {
 		const w = num(o.w, 2.2),
 			d = num(o.d, 0.95),
 			m = slot(o, c, 'body', { type: 'fabric', color: '#e8e0d3' });
+		if (o.style === 'soft') {
+			softSofa(o, g, m, slot(o, c, 'legs', '#1f1c1a'));
+			return;
+		}
 		if (o.style === 'leather') {
 			rbox(g, w, 0.9, 0.28, 0.06, m, 0, 0.45, d / 2 - 0.14);
 			rbox(g, w - 0.5, 0.45, d - 0.3, 0.06, m, 0, 0.225, -0.15);
@@ -280,7 +285,7 @@ export const CATALOG: Record<string, Builder> = {
 		if (o.materials?.throw)
 			rbox(
 				g,
-				0.5,
+				0.26,
 				0.03,
 				0.55,
 				0.012,
@@ -445,6 +450,7 @@ export const CATALOG: Record<string, Builder> = {
 		);
 	},
 	vase(o, g, c) {
+		const k = num(o.h, 0.27) / 0.27;
 		const pts = [
 			[0, 0],
 			[0.06, 0],
@@ -453,25 +459,39 @@ export const CATALOG: Record<string, Builder> = {
 			[0.08, 0.2],
 			[0.05, 0.25],
 			[0.055, 0.27]
-		].map(([x, y]) => new THREE.Vector2(x, y));
+		].map(([x, y]) => new THREE.Vector2(x * k, y * k));
 		add(g, new THREE.LatheGeometry(pts, 32), slot(o, c, 'body', '#ebe4d8'), 0, 0, 0);
 		if (o.sprigs !== false) leaves(g, c, c.lib.get('leaf'), 0, 0.42, 0, 0.13, 0.1, 60, 0.035);
 	},
 	bowl(o, g, c) {
+		const r = num(o.r, 0.12);
 		const m = slot(o, c, 'body', '#5a3a28').clone();
 		m.side = THREE.DoubleSide;
 		add(
 			g,
-			new THREE.SphereGeometry(0.12, 24, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
+			new THREE.SphereGeometry(r, 24, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
 			m,
 			0,
-			0.12,
+			r,
 			0
 		);
 	},
 	plant(o, g, c) {
 		const h = num(o.h, 1.7),
 			leaf = slot(o, c, 'leaves', 'leaf');
+		if (o.style === 'trailing') {
+			// Small shelf plant: a pot with vines hanging over the front edge, `h` long.
+			cyl(g, 0.075, 0.06, 0.13, slot(o, c, 'pot', '#a69a8a'), 0, 0.065, 0, 28);
+			leaves(g, c, leaf, 0, 0.17, 0, 0.11, 0.06, 90, 0.035);
+			for (const [x, k] of [
+				[-0.09, 0.75],
+				[-0.02, 1],
+				[0.06, 0.6]
+			])
+				for (let y = 0.12; y > 0.12 - h * k; y -= 0.07)
+					leaves(g, c, leaf, x * (1 + (0.12 - y) * 0.6), y, -0.135, 0.032, 0.045, 11, 0.032);
+			return;
+		}
 		cyl(g, 0.22, 0.17, 0.42, slot(o, c, 'pot', '#a69a8a'), 0, 0.21, 0, 32);
 		cyl(g, 0.018, 0.028, h - 0.45, c.lib.get('bark'), 0, 0.42 + (h - 0.45) / 2, 0, 8).rotation.z =
 			0.05;

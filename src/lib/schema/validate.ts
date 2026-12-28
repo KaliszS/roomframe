@@ -144,6 +144,14 @@ export function validateDesign(input: unknown): Design {
 			)
 		);
 
+	const moduleIds = new Set(
+		(
+			((d.kitchen as { runs?: unknown[] } | undefined)?.runs ?? []) as {
+				base?: { id?: string }[];
+				upper?: { modules?: { id?: string }[] };
+			}[]
+		).flatMap((r) => [...(r?.base ?? []), ...(r?.upper?.modules ?? [])].map((x) => x?.id))
+	);
 	const options = (d.options ??= []) as unknown[];
 	if (need(Array.isArray(options), 'options', 'expected an array'))
 		options.forEach((o, i) => {
@@ -165,7 +173,13 @@ export function validateDesign(input: unknown): Design {
 					`no object has the id "${String(t)}"`
 				);
 			if (!need(Array.isArray(op.choices), `${p}.choices`, 'expected an array')) return;
-			(op.choices as { objects?: object }[]).forEach((c, j) => {
+			(op.choices as { objects?: object; modules?: object }[]).forEach((c, j) => {
+				for (const id of Object.keys(c?.modules ?? {}))
+					need(
+						moduleIds.has(id),
+						`${p}.choices[${j}].modules`,
+						`no kitchen module has the id "${id}"`
+					);
 				for (const id of Object.keys(c?.objects ?? {}))
 					need(
 						((d.objects ?? []) as { id?: string }[]).some((x) => x.id === id),
