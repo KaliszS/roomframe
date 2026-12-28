@@ -68,6 +68,9 @@
 			position: absolute;
 			inset: 0;
 			pointer-events: none;
+			/* Keep the labels' own stacking below the buttons on top of the view. */
+			isolation: isolate;
+			z-index: 0;
 		}
 		.rf-dim {
 			font: 700 12px/1 var(--font);

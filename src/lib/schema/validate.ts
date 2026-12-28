@@ -164,7 +164,15 @@ export function validateDesign(input: unknown): Design {
 					`${p}.object`,
 					`no object has the id "${String(t)}"`
 				);
-			need(Array.isArray(op.choices), `${p}.choices`, 'expected an array');
+			if (!need(Array.isArray(op.choices), `${p}.choices`, 'expected an array')) return;
+			(op.choices as { objects?: object }[]).forEach((c, j) => {
+				for (const id of Object.keys(c?.objects ?? {}))
+					need(
+						((d.objects ?? []) as { id?: string }[]).some((x) => x.id === id),
+						`${p}.choices[${j}].objects`,
+						`no object has the id "${id}"`
+					);
+			});
 		});
 
 	if (issues.length) throw new DesignError(issues);

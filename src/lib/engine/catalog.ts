@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { DesignObject, MaterialRef } from '../schema/types';
 import type { MaterialLibrary } from './materials';
-import { add, box, cyl, rbox, scaleUV, V } from './util';
+import { add, box, cyl, offsetUV, rbox, scaleUV, swapUV, V } from './util';
 
 export interface CatalogContext {
 	lib: MaterialLibrary;
@@ -349,6 +350,74 @@ export const CATALOG: Record<string, Builder> = {
 					(h - 0.045) / 2,
 					sz * (d / 2 - 0.1)
 				);
+	},
+	/** Free-standing kitchen block: cabinets on the front, a worktop overhang for stools behind. */
+	island(o, g, c) {
+		const w = num(o.w, 1.8),
+			d = num(o.d, 0.9),
+			h = num(o.h, 0.9),
+			over = Math.min(num(o.overhang, 0.28), d - 0.3),
+			F = 0.019,
+			PL = 0.1,
+			WT = 0.04,
+			top = h - WT;
+		const fronts = slot(o, c, 'fronts', '#d9d2c7'),
+			worktop = slot(o, c, 'worktop', '#d6d3cd'),
+			ref = (o.materials?.fronts as MaterialRef | undefined) ?? '#d9d2c7';
+		// Panels with real-size grain, continuing from one to the next.
+		const panel = (
+			pw: number,
+			ph: number,
+			pd: number,
+			m: THREE.Material,
+			x: number,
+			y: number,
+			z: number,
+			su: number,
+			sv: number
+		) => {
+			const geo = new RoundedBoxGeometry(pw, ph, pd, 2, 0.0025);
+			offsetUV(scaleUV(geo, su, sv), x + z, y - ph / 2);
+			return add(g, geo, m, x, y, z);
+		};
+		const cw = w - 0.04,
+			zf = -d / 2 + 0.02,
+			zb = d / 2 - over,
+			cd = zb - zf,
+			zm = (zf + zb) / 2,
+			H = top - PL;
+		box(g, cw - 0.06, H, cd - F * 2, c.lib.derive(ref, 0.93), 0, PL + H / 2, zm);
+		box(g, cw - 0.1, PL, cd - 0.1, c.lib.derive(ref, 0.7), 0, PL / 2, zm);
+		for (const s of [-1, 1]) panel(F, H, cd, fronts, s * (cw / 2 - F / 2), PL + H / 2, zm, cd, H);
+		panel(cw - 2 * F - 0.004, H, F, fronts, 0, PL + H / 2, zb - F / 2, cw, H);
+		const n = Math.max(1, Math.round(cw / 0.6)),
+			mw = (cw - 2 * F) / n;
+		for (let i = 0; i < n; i++) {
+			const x = -cw / 2 + F + mw * (i + 0.5),
+				rows = i === 0 || (n > 2 && i === n - 1) ? 3 : 1;
+			for (let r = 0; r < rows; r++) {
+				const fh = H / rows;
+				panel(mw - 0.003, fh - 0.003, F, fronts, x, PL + fh * (r + 0.5), zf + F / 2, mw, fh);
+			}
+		}
+		const tg = new RoundedBoxGeometry(w, WT, d, 2, 0.004);
+		add(g, swapUV(scaleUV(tg, w, d)), worktop, 0, h - WT / 2, 0);
+	},
+	stool(o, g, c) {
+		const h = num(o.h, 0.65),
+			m = slot(o, c, 'body', { type: 'fabric', color: '#e4d9c9' }),
+			l = slot(o, c, 'legs', '#4b3022');
+		rbox(g, 0.4, 0.08, 0.38, 0.038, m, 0, h - 0.04, 0);
+		rbox(g, 0.4, 0.2, 0.06, 0.028, m, 0, h + 0.14, 0.17).rotation.x = -0.12;
+		for (const sx of [-1, 1])
+			for (const sz of [-1, 1]) {
+				const k = cyl(g, 0.014, 0.012, h - 0.07, l, sx * 0.165, (h - 0.07) / 2, sz * 0.155, 10);
+				k.rotation.set(sz * 0.05, 0, -sx * 0.05);
+			}
+		for (const s of [-1, 1]) {
+			cyl(g, 0.009, 0.009, 0.33, l, 0, 0.24, s * 0.163, 8).rotation.z = Math.PI / 2;
+			cyl(g, 0.009, 0.009, 0.31, l, s * 0.173, 0.24, 0, 8).rotation.x = Math.PI / 2;
+		}
 	},
 	chair(o, g, c) {
 		const m = slot(o, c, 'body', { type: 'fabric', color: '#e4d9c9' }),
