@@ -216,7 +216,12 @@
 	function selected(o: DesignOption) {
 		void matTick;
 		const def = engine?.material(targets(o)[0]);
-		return o.choices.findIndex((c) => matches(def, c.set));
+		const obj = o.object ? engine?.object([o.object].flat()[0]) : undefined;
+		return o.choices.findIndex(
+			(c) =>
+				(!targets(o).length || matches(def, c.set)) &&
+				(!o.object || matches(obj as MaterialDef | undefined, (c.props ?? {}) as MaterialDef))
+		);
 	}
 	function currentColor(o: DesignOption) {
 		void matTick;
@@ -224,6 +229,9 @@
 	}
 	function choose(o: DesignOption, c: OptionChoice) {
 		for (const id of targets(o)) engine?.setMaterial(id, c.set);
+		if (c.props && o.object)
+			for (const id of [o.object].flat())
+				engine?.setObject(id, structuredClone($state.snapshot(c.props)));
 		matTick++;
 	}
 	function customColor(o: DesignOption, color: string) {
@@ -245,6 +253,7 @@
 		const src = choice.set.copy ? engine?.material(choice.set.copy) : undefined;
 		const c = src ? { ...choice, swatch: undefined, set: { ...src, hidden: false } } : choice;
 		const col = c.swatch ?? c.set.color ?? '#cccccc';
+		if (c.set.type === 'image' && c.set.src) return `background: center / 160% url("${c.set.src}")`;
 		if (c.set.hidden)
 			return 'background: repeating-linear-gradient(45deg, transparent 0 5px, var(--line) 5px 7px)';
 		const mix = c.set.colors;

@@ -130,6 +130,116 @@ function organicTable(
 		for (const half of [-1, 1]) add(g, pg.clone(), legs, side * px + half * 0.0755, 0, 0);
 }
 
+/** One horizontal outline of a {@link loft}: half-axes, height and squareness (2 = ellipse). */
+type Ring = { a: number; b: number; y: number; e?: number };
+
+/** Smooth band between two outlines, with metre UVs (grain runs up the surface). */
+function loft(lo: Ring, hi: Ring, n = 128) {
+	const at = (r: Ring, i: number) => {
+		const t = (i / n) * Math.PI * 2,
+			k = 2 / (r.e ?? 2),
+			c = Math.cos(t),
+			s = Math.sin(t);
+		return V(r.a * Math.sign(c) * Math.abs(c) ** k, r.y, r.b * Math.sign(s) * Math.abs(s) ** k);
+	};
+	const pos: number[] = [],
+		nor: number[] = [],
+		uv: number[] = [],
+		idx: number[] = [];
+	let u = 0;
+	for (let i = 0; i <= n; i++) {
+		const p = at(lo, i),
+			q = at(hi, i),
+			up = q.clone().sub(p);
+		if (i) u += p.distanceTo(at(lo, i - 1));
+		for (const [r, o, v] of [
+			[lo, p, 0],
+			[hi, q, up.length()]
+		] as [Ring, THREE.Vector3, number][]) {
+			const nn = up
+				.clone()
+				.cross(at(r, i + 0.5).sub(at(r, i - 0.5)))
+				.normalize();
+			pos.push(o.x, o.y, o.z);
+			nor.push(nn.x, nn.y, nn.z);
+			uv.push(u, v);
+		}
+		if (i < n) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+	}
+	const g = new THREE.BufferGeometry();
+	g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+	g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+	g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+	g.setIndex(idx);
+	return g;
+}
+
+/** Oval table top laid in veneer wedges, with the grain radiating from the centre. */
+function sunburst(a: number, b: number, wedges = 8) {
+	const pos: number[] = [],
+		nor: number[] = [],
+		uv: number[] = [];
+	const step = (Math.PI * 2) / wedges,
+		sub = 24;
+	const at = (t: number) => {
+		const r = 1 / Math.hypot(Math.cos(t) / a, Math.sin(t) / b);
+		return [r * Math.cos(t), r * Math.sin(t)];
+	};
+	for (let k = 0; k < wedges; k++) {
+		const mid = (k + 0.5) * step,
+			c = Math.cos(mid),
+			s = Math.sin(mid),
+			// Neighbouring wedges mirror each other, like book-matched veneer.
+			m = k % 2 ? -1 : 1;
+		for (let j = 0; j < sub; j++) {
+			const p = at((k + j / sub) * step),
+				q = at((k + (j + 1) / sub) * step);
+			for (const [x, z] of [[0, 0], q, p]) {
+				pos.push(x, 0, z);
+				nor.push(0, 1, 0);
+				uv.push(m * (z * c - x * s) + 0.37 * (k >> 1), x * c + z * s);
+			}
+		}
+	}
+	const g = new THREE.BufferGeometry();
+	g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+	g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+	g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+	return g;
+}
+
+/** Oval top with a chamfered underside on one tapered oval pedestal. */
+function ovalTable(
+	g: THREE.Group,
+	w: number,
+	d: number,
+	h: number,
+	top: THREE.Material,
+	legs: THREE.Material
+) {
+	const a = w / 2,
+		b = d / 2,
+		edge = 0.022,
+		T = 0.052,
+		cut = 0.07;
+	add(g, sunburst(a, b), top, 0, h, 0);
+	add(g, loft({ a, b, y: h - edge }, { a, b, y: h }), top, 0, 0, 0);
+	add(g, loft({ a: a - cut, b: b - cut, y: h - T }, { a, b, y: h - edge }), top, 0, 0, 0);
+	const under = sunburst(a - cut, b - cut);
+	under.rotateX(Math.PI);
+	add(g, under, top, 0, h - T, 0);
+	const fa = w * 0.273,
+		fb = d * 0.306;
+	add(
+		g,
+		loft({ a: fa, b: fb, y: 0, e: 2.3 }, { a: fa * 0.74, b: fb * 0.74, y: h - T, e: 2.3 }),
+		legs,
+		0,
+		0,
+		0
+	);
+}
+
 /** Front of every object faces local −Z; its back is at +Z. Units are metres. */
 export const CATALOG: Record<string, Builder> = {
 	sofa(o, g, c) {
@@ -215,6 +325,10 @@ export const CATALOG: Record<string, Builder> = {
 			legs = slot(o, c, 'legs', (o.materials?.top as MaterialRef) ?? '#4b3022');
 		if (o.style === 'organic') {
 			organicTable(g, w, d, h, top, legs);
+			return;
+		}
+		if (o.style === 'oval') {
+			ovalTable(g, w, d, h, top, legs);
 			return;
 		}
 		if (o.style === 'round') {

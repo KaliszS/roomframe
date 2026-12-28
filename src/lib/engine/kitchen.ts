@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { Kitchen } from '../schema/types';
 import type { MaterialLibrary } from './materials';
-import { add, canvas, cyl, pbox, scaleUV, swapUV, w3 } from './util';
+import { add, canvas, cyl, pbox, offsetUV, scaleUV, swapUV, w3 } from './util';
 
 function hobMaterial() {
 	const [c, x] = canvas(256, 230);
@@ -105,7 +105,7 @@ export function buildKitchen(k: Kitchen, lib: MaterialLibrary, parent: THREE.Obj
 			h1: number,
 			mat: THREE.Material,
 			r = 0.0025,
-			metreUV = false
+			metreUV: boolean | 'front' = false
 		) => {
 			const [x0, x1, y0, y1] = ext(s0, s1, t0, t1);
 			const geo = new RoundedBoxGeometry(
@@ -115,7 +115,10 @@ export function buildKitchen(k: Kitchen, lib: MaterialLibrary, parent: THREE.Obj
 				2,
 				Math.min(r, (h1 - h0) / 2.2)
 			);
-			if (metreUV) {
+			if (metreUV === 'front') {
+				// Real-size grain that continues from one front to the next.
+				offsetUV(scaleUV(geo, s1 - s0, h1 - h0), s0, h0);
+			} else if (metreUV) {
 				scaleUV(geo, x1 - x0, y1 - y0);
 				// Keep wood grain running along the run.
 				if (alongX) swapUV(geo);
@@ -145,7 +148,7 @@ export function buildKitchen(k: Kitchen, lib: MaterialLibrary, parent: THREE.Obj
 				// Dark channel just in front of the carcass, visible in the gap above the front.
 				rb(s0, s1, t - 0.01, t + 0.003, top, h1 - 0.001, GM, false);
 			}
-			rr(s0 + G, s1 - G, t, t + 0.019, h0 + G, top - G, opts.mat ?? KF);
+			rr(s0 + G, s1 - G, t, t + 0.019, h0 + G, top - G, opts.mat ?? KF, 0.0025, 'front');
 			if (style !== 'bar' || !hp) return;
 			const hy = hp === 't' ? h1 - 0.05 : hp === 'b' ? h0 + 0.05 : (h0 + h1) / 2,
 				sm = (s0 + s1) / 2;
@@ -290,7 +293,17 @@ export function buildKitchen(k: Kitchen, lib: MaterialLibrary, parent: THREE.Obj
 				front(s0, s1, hood ? HB : UB - drop, UT, 'b', { t: UD, mat: KFU });
 				if (hood && m.hoodCover) {
 					// Panel in the front colour hiding the hood; a material with `hidden` reveals it.
-					rr(s0 + G, s1 - G, UD, UD + 0.019, UB - drop + G, HB - G, lib.get(m.hoodCover));
+					rr(
+						s0 + G,
+						s1 - G,
+						UD,
+						UD + 0.019,
+						UB - drop + G,
+						HB - G,
+						lib.get(m.hoodCover),
+						0.0025,
+						'front'
+					);
 				}
 				if (hood) {
 					rb(
